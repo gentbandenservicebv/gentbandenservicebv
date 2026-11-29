@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { getSiteSettings } from "@/lib/settings";
-import { getMontagePriceForTyre } from "@/lib/montage";
+import { getMontagePriceForTyre, applyMontageDiscount, applyTyreDiscount, getMontageDiscountInfo, getEligibleTyreCount } from "@/lib/montage";
 
 export async function POST(req: NextRequest) {
   try {
@@ -51,64 +51,88 @@ export async function POST(req: NextRequest) {
     const fulfillmentItems: Array<{ tyreId: string; quantity: number; price: number }> = [];
     const qtyNum = parseInt(String(quantity), 10) || 4;
 
-    // Load site settings for dynamic montage pricing
+    // Load site settings for dynamic tyre/montage pricing
     const siteSettings = await getSiteSettings();
 
     // 1. If customer is buying tyres from stock
-    let dbTyreForMontage: { size?: string | null; diameter?: number | null; runflat?: boolean } = {};
+    let dbTyreForMontage: { size?: string | null; diameter?: number | null; runflat?: boolean; condition?: string | null } = {
+      size: appointmentData.tyreSize || appointmentData.size || null,
+      condition: null,
+    };
+
+    let dbTyreRecord = null;
     if (tyreId && payTires) {
-      const dbTyre = await prisma.tyre.findUnique({
+      dbTyreRecord = await prisma.tyre.findUnique({
         where: { id: tyreId, active: true },
       });
 
-      if (!dbTyre) {
+      if (!dbTyreRecord) {
         return NextResponse.json(
           { error: "Geselecteerde band is niet meer beschikbaar." },
           { status: 404 }
         );
       }
 
-      if (dbTyre.stock < qtyNum) {
+      if (dbTyreRecord.stock < qtyNum) {
         return NextResponse.json(
-          { error: `Onvoldoende voorraad voor ${dbTyre.brand} ${dbTyre.model}. Slechts ${dbTyre.stock} beschikbaar.` },
+          { error: `Onvoldoende voorraad voor ${dbTyreRecord.brand} ${dbTyreRecord.model}. Slechts ${dbTyreRecord.stock} beschikbaar.` },
           { status: 400 }
         );
       }
+
+      dbTyreForMontage = {
+        size: dbTyreRecord.size,
+        diameter: dbTyreRecord.diameter ?? null,
+        runflat: dbTyreRecord.runflat,
+        condition: dbTyreRecord.condition,
+      };
+    }
+
+    const eligibleCount = getEligibleTyreCount(
+      [{ quantity: qtyNum, condition: dbTyreForMontage.condition ?? null }],
+      siteSettings
+    );
+    const discountInfo = getMontageDiscountInfo(eligibleCount, siteSettings);
+
+    if (dbTyreRecord) {
+      const finalTyrePrice = applyTyreDiscount(dbTyreRecord.price, eligibleCount, siteSettings, dbTyreRecord.condition);
 
       lineItems.push({
         price_data: {
           currency: "eur",
           product_data: {
-            name: `${dbTyre.brand} ${dbTyre.model} – ${dbTyre.size}`,
-            description: `${dbTyre.condition === "NEW" ? "Nieuwe band" : "2de hands band"} · ${
-              dbTyre.season === "SUMMER" ? "Zomer" : dbTyre.season === "WINTER" ? "Winter" : "4-seizoenen"
-            }`,
+            name: `${dbTyreRecord.brand} ${dbTyreRecord.model} – ${dbTyreRecord.size}${discountInfo.appliedToTyres ? ` · -${discountInfo.percent}% korting` : ""}`,
+            description: `${dbTyreRecord.condition === "NEW" ? "Nieuwe band" : "2de hands band"} · ${
+              dbTyreRecord.season === "SUMMER" ? "Zomer" : dbTyreRecord.season === "WINTER" ? "Winter" : "4-seizoenen"
+            }${discountInfo.appliedToTyres ? ` · Inclusief ${discountInfo.percent}% korting` : ""}`,
           },
-          unit_amount: Math.round(dbTyre.price * 100),
+          unit_amount: Math.round(finalTyrePrice * 100),
         },
         quantity: qtyNum,
       });
 
       fulfillmentItems.push({
-        tyreId: dbTyre.id,
+        tyreId: dbTyreRecord.id,
         quantity: qtyNum,
-        price: dbTyre.price,
+        price: finalTyrePrice,
       });
-
-      dbTyreForMontage = { size: dbTyre.size, diameter: dbTyre.diameter ?? null, runflat: dbTyre.runflat };
     }
 
-    // 2. Montage & balancering — dynamic price per tyre size from admin settings
+    // 2. Montage & balancering — dynamic price per tyre size + quantity discount from admin settings
     if (withMontage) {
-      const montageUnitPrice = getMontagePriceForTyre(dbTyreForMontage, siteSettings);
+      const baseMontagePrice = getMontagePriceForTyre(dbTyreForMontage, siteSettings);
+      const montageUnitPrice = applyMontageDiscount(baseMontagePrice, eligibleCount, siteSettings, dbTyreForMontage.condition);
       const montageUnitCents = Math.round(montageUnitPrice * 100);
       const inchLabel = dbTyreForMontage.diameter ? ` (${dbTyreForMontage.diameter}")` : "";
+      const discountLabel = discountInfo.appliedToMontage ? ` · -${discountInfo.percent}% korting` : "";
       lineItems.push({
         price_data: {
           currency: "eur",
           product_data: {
-            name: `Montage & Balancering${inchLabel} (Werkplaats Gent)`,
-            description: `Montage, balanceren en nieuwe ventielen voor ${qtyNum} banden bij Gent Bandenservice BV`,
+            name: `Montage & Balancering${inchLabel}${discountLabel} (Werkplaats Gent)`,
+            description: discountInfo.appliedToMontage
+              ? `Montage, balanceren en nieuwe ventielen voor ${qtyNum} banden (inclusief ${discountInfo.percent}% korting vanaf ${discountInfo.minTyres} banden)`
+              : `Montage, balanceren en nieuwe ventielen voor ${qtyNum} banden bij Gent Bandenservice BV`,
           },
           unit_amount: montageUnitCents,
         },

@@ -14,65 +14,10 @@ import {
   addToCart,
 } from "@/lib/store";
 import { useSession, signOut } from "@/lib/auth-client";
+import { SiteSettings, DEFAULT_SITE_SETTINGS } from "@/lib/settings-types";
+import { calculateCartMontage, applyTyreDiscount, getEligibleTyreCount } from "@/lib/montage";
 import StripeAddressAutocomplete from "./StripeAddressAutocomplete";
 import "./checkout.css";
-
-// Montage settings loaded from admin (also computed server-side, this is display-only)
-interface MontageSettings {
-  default_price: number;
-  price_13_15: number;
-  price_16: number;
-  price_17: number;
-  price_18: number;
-  price_19: number;
-  price_20: number;
-  price_21: number;
-  price_22_plus: number;
-  runflat_surcharge: number;
-}
-
-const DEFAULT_MONTAGE: MontageSettings = {
-  default_price: 19.99,
-  price_13_15: 17.50,
-  price_16: 19.99,
-  price_17: 21.50,
-  price_18: 22.50,
-  price_19: 25.00,
-  price_20: 27.50,
-  price_21: 30.00,
-  price_22_plus: 35.00,
-  runflat_surcharge: 0,
-};
-
-function extractDiameter(sizeStr?: string | null): number | null {
-  if (!sizeStr) return null;
-  const match = sizeStr.toUpperCase().match(/(?:R|ZR|-|\/|\s)\s*(\d{2})(?:[C\s]|$)/);
-  if (match) {
-    const val = parseInt(match[1], 10);
-    if (val >= 10 && val <= 32) return val;
-  }
-  const m2 = sizeStr.match(/\d{3}\/\d{2}\s*(?:R|ZR)?\s*(\d{2})/i);
-  if (m2) {
-    const val = parseInt(m2[1], 10);
-    if (val >= 10 && val <= 32) return val;
-  }
-  return null;
-}
-
-function getMontagePrice(item: { size?: string; condition?: string }, settings: MontageSettings): number {
-  const d = extractDiameter(item.size);
-  const isRunflat = false; // cart items don't expose runflat; server always verifies
-  const surcharge = isRunflat ? (settings.runflat_surcharge || 0) : 0;
-  if (!d) return settings.default_price + surcharge;
-  if (d <= 15) return settings.price_13_15 + surcharge;
-  if (d === 16) return settings.price_16 + surcharge;
-  if (d === 17) return settings.price_17 + surcharge;
-  if (d === 18) return settings.price_18 + surcharge;
-  if (d === 19) return settings.price_19 + surcharge;
-  if (d === 20) return settings.price_20 + surcharge;
-  if (d === 21) return settings.price_21 + surcharge;
-  return settings.price_22_plus + surcharge;
-}
 
 function CheckoutContent() {
   const searchParams = useSearchParams();
@@ -95,35 +40,22 @@ function CheckoutContent() {
   const [checkoutMode, setCheckoutMode] = useState<"account" | "guest">("guest");
   const [createAccountAfter, setCreateAccountAfter] = useState(false);
 
-  // Dynamic shipping settings from admin
+  // Dynamic shipping & montage settings from admin
   const [shippingSettings, setShippingSettings] = useState<{ minTyres: number; cost: number }>({
     minTyres: 2,
     cost: 9.95,
   });
-
-  // Dynamic montage pricing from admin settings
-  const [montageSettings, setMontageSettings] = useState<MontageSettings>(DEFAULT_MONTAGE);
+  const [siteSettings, setSiteSettings] = useState<Partial<SiteSettings>>(DEFAULT_SITE_SETTINGS);
 
   useEffect(() => {
     fetch("/api/settings?public=1")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d) {
+          setSiteSettings(d);
           setShippingSettings({
             minTyres: parseInt(d.free_shipping_min_tyres, 10) || 2,
             cost: parseFloat(d.shipping_cost) || 9.95,
-          });
-          setMontageSettings({
-            default_price: parseFloat(d.montage_default_price) || 19.99,
-            price_13_15: parseFloat(d.montage_price_13_15) || 17.50,
-            price_16: parseFloat(d.montage_price_16) || 19.99,
-            price_17: parseFloat(d.montage_price_17) || 21.50,
-            price_18: parseFloat(d.montage_price_18) || 22.50,
-            price_19: parseFloat(d.montage_price_19) || 25.00,
-            price_20: parseFloat(d.montage_price_20) || 27.50,
-            price_21: parseFloat(d.montage_price_21) || 30.00,
-            price_22_plus: parseFloat(d.montage_price_22_plus) || 35.00,
-            runflat_surcharge: parseFloat(d.montage_runflat_surcharge) || 0,
           });
         }
       })
@@ -225,15 +157,26 @@ function CheckoutContent() {
   }, [hasSecondhand, withMontage]);
 
   const totalCount = cart.reduce((acc, it) => acc + it.quantity, 0);
-  const tyreSubtotal = cart.reduce((acc, it) => acc + it.price * it.quantity, 0);
+  const eligibleCount = getEligibleTyreCount(
+    cart.map((it) => ({ quantity: it.quantity, condition: it.condition })),
+    siteSettings
+  );
+  const tyreOriginalSubtotal = cart.reduce((acc, it) => acc + it.price * it.quantity, 0);
+  const tyreSubtotal = cart.reduce(
+    (acc, it) => acc + applyTyreDiscount(it.price, eligibleCount, siteSettings, it.condition) * it.quantity,
+    0
+  );
 
-  // Per-tyre montage price based on size from admin settings (display only — server always recalculates)
-  const montageSubtotal = withMontage
-    ? cart.reduce((acc, it) => acc + getMontagePrice(it, montageSettings) * it.quantity, 0)
-    : 0;
-  const montageUnitLabel = withMontage && cart.length > 0
+  // Per-tyre montage price + quantity discount from admin settings (display only — server always recalculates)
+  const montageCalc = calculateCartMontage(
+    cart.map((it) => ({ id: it.id, size: it.size, condition: it.condition, quantity: it.quantity })),
+    siteSettings
+  );
+  const montageSubtotal = withMontage ? montageCalc.total : 0;
+  const montageOriginalSubtotal = withMontage ? montageCalc.originalTotal : 0;
+  const montageUnitLabel = withMontage && montageCalc.breakdown.length > 0
     ? (() => {
-        const prices = [...new Set(cart.map((it) => getMontagePrice(it, montageSettings).toFixed(2)))];
+        const prices = [...new Set(montageCalc.breakdown.map((b) => b.unitPrice.toFixed(2)))];
         return prices.length === 1 ? `€${prices[0]}/band` : "variabel/band";
       })()
     : "";
@@ -803,14 +746,42 @@ function CheckoutContent() {
                 {/* Price Breakdown */}
                 <div className="checkout-breakdown">
                   <div className="checkout-breakdown-row">
-                    <span>Subtotaal ({totalCount} banden)</span>
-                    <span>€{tyreSubtotal.toFixed(2)}</span>
+                    <div>
+                      <span>Subtotaal ({totalCount} banden)</span>
+                      {montageCalc.discount.appliedToTyres && (
+                        <div style={{ fontSize: "0.75rem", color: "#34d399", fontWeight: 700, marginTop: 2 }}>
+                          🏷️ -{montageCalc.discount.percent}% bandenkorting (≥ {montageCalc.discount.minTyres} banden)
+                        </div>
+                      )}
+                    </div>
+                    <span style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+                      {montageCalc.discount.appliedToTyres && (
+                        <span style={{ fontSize: "0.82rem", textDecoration: "line-through", opacity: 0.55 }}>
+                          €{tyreOriginalSubtotal.toFixed(2)}
+                        </span>
+                      )}
+                      <span>€{tyreSubtotal.toFixed(2)}</span>
+                    </span>
                   </div>
 
                   {withMontage ? (
                     <div className="checkout-breakdown-row checkout-breakdown-row--highlight">
-                      <span>✓ {totalCount}× Montage &amp; Balancering{montageUnitLabel ? ` (${montageUnitLabel})` : ""}</span>
-                      <span>€{montageSubtotal.toFixed(2)}</span>
+                      <div>
+                        <span>✓ {totalCount}× Montage &amp; Balancering{montageUnitLabel ? ` (${montageUnitLabel})` : ""}</span>
+                        {montageCalc.discount.appliedToMontage && (
+                          <div style={{ fontSize: "0.75rem", color: "#34d399", fontWeight: 700, marginTop: 2 }}>
+                            🏷️ -{montageCalc.discount.percent}% korting toegepast (≥ {montageCalc.discount.minTyres} banden)
+                          </div>
+                        )}
+                      </div>
+                      <span style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+                        {montageCalc.discount.appliedToMontage && (
+                          <span style={{ fontSize: "0.82rem", textDecoration: "line-through", opacity: 0.55 }}>
+                            €{montageOriginalSubtotal.toFixed(2)}
+                          </span>
+                        )}
+                        <span>€{montageSubtotal.toFixed(2)}</span>
+                      </span>
                     </div>
                   ) : (
                     <div className="checkout-breakdown-row">
@@ -820,6 +791,23 @@ function CheckoutContent() {
                       <span style={{ color: shippingFee === 0 ? "#16a34a" : "#ffffff", fontWeight: 700 }}>
                         {shippingFee === 0 ? "Gratis" : `€${shippingFee.toFixed(2)}`}
                       </span>
+                    </div>
+                  )}
+
+                  {montageCalc.discount.enabled && !montageCalc.discount.applied && totalCount > 0 && (
+                    <div style={{ fontSize: "0.76rem", color: "#fbbf24", padding: "6px 10px", background: "rgba(245, 158, 11, 0.08)", borderRadius: 8, marginTop: 6 }}>
+                      💡 Bestel {montageCalc.discount.minTyres} of meer{" "}
+                      {montageCalc.discount.condition === "NEW"
+                        ? "nieuwe "
+                        : montageCalc.discount.condition === "USED"
+                        ? "tweedehands "
+                        : ""}
+                      banden en krijg <strong>{montageCalc.discount.percent}% korting</strong> op{" "}
+                      {montageCalc.discount.target === "BOTH"
+                        ? "banden & montage"
+                        : montageCalc.discount.target === "TYRES"
+                        ? "banden"
+                        : "montage & balanceren"}!
                     </div>
                   )}
                 </div>

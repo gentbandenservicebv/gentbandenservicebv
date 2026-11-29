@@ -46,6 +46,12 @@ export async function GET(req: NextRequest) {
       montage_price_22_plus: settings.montage_price_22_plus,
       montage_runflat_surcharge: settings.montage_runflat_surcharge,
       montage_custom_rates_json: settings.montage_custom_rates_json,
+      montage_discount_enabled: settings.montage_discount_enabled,
+      montage_discount_percent: settings.montage_discount_percent,
+      montage_discount_min_tyres: settings.montage_discount_min_tyres,
+      montage_discount_target: settings.montage_discount_target,
+      montage_discount_condition: settings.montage_discount_condition,
+      montage_discount_sync_banner: settings.montage_discount_sync_banner,
     });
   }
 

@@ -8,6 +8,7 @@ import { useSession } from "@/lib/auth-client";
 import ManageAppointments from "@/app/components/appointments/ManageAppointments";
 import { formatUserNotes } from "@/lib/sanitize-notes";
 import { getCart } from "@/lib/store";
+import { getMontagePriceForTyre, applyMontageDiscount, applyTyreDiscount, getMontageDiscountInfo, getEligibleTyreCount } from "@/lib/montage";
 import {
   TyreIcon,
   WrenchIcon,
@@ -47,35 +48,35 @@ const APPOINTMENT_TYPES: Array<{
   desc: string;
   duration: string;
 }> = [
-  {
-    value: "FITTING",
-    icon: <TyreIcon size={24} />,
-    label: "Banden monteren & balanceren",
-    desc: "Montage van banden inclusief balanceren en ventielen. Met eigen banden of aankoop uit onze voorraad.",
-    duration: "ca. 45 min",
-  },
-  {
-    value: "REPAIR",
-    icon: <WrenchIcon size={24} />,
-    label: "Bandenreparatie",
-    desc: "Professionele herstelling van een lekke band, spijker, schroef of beschadigd ventiel.",
-    duration: "ca. 30 min",
-  },
-  {
-    value: "INSPECTION",
-    icon: <SearchIcon size={24} />,
-    label: "Inspectie & Seizoenswissel",
-    desc: "Controle van profieldiepte, bandenspanning of wissel van een complete zomer-/winterwielset.",
-    duration: "ca. 30 min",
-  },
-  {
-    value: "OTHER",
-    icon: <MessageSquareIcon size={24} />,
-    label: "Andere service / Advies",
-    desc: "TPMS sensoren, trillingsdiagnose, bandenadvies of specifieke vraag.",
-    duration: "ca. 30 min",
-  },
-];
+    {
+      value: "FITTING",
+      icon: <TyreIcon size={24} />,
+      label: "Banden monteren & balanceren",
+      desc: "Montage van banden inclusief balanceren en ventielen. Met eigen banden of aankoop uit onze voorraad.",
+      duration: "ca. 45 min",
+    },
+    {
+      value: "REPAIR",
+      icon: <WrenchIcon size={24} />,
+      label: "Bandenreparatie",
+      desc: "Professionele herstelling van een lekke band, spijker, schroef of beschadigd ventiel.",
+      duration: "ca. 30 min",
+    },
+    {
+      value: "INSPECTION",
+      icon: <SearchIcon size={24} />,
+      label: "Inspectie & Seizoenswissel",
+      desc: "Controle van profieldiepte, bandenspanning of wissel van een complete zomer-/winterwielset.",
+      duration: "ca. 30 min",
+    },
+    {
+      value: "OTHER",
+      icon: <MessageSquareIcon size={24} />,
+      label: "Andere service / Advies",
+      desc: "TPMS sensoren, trillingsdiagnose, bandenadvies of specifieke vraag.",
+      duration: "ca. 30 min",
+    },
+  ];
 
 type WizardStep = 1 | 2 | 3 | 4 | "verify" | "done";
 
@@ -376,7 +377,7 @@ function AppointmentContent() {
       .then((d) => {
         if (d) setSiteSettings(d);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const [vehicleBrandModel, setVehicleBrandModel] = useState("");
@@ -638,13 +639,43 @@ function AppointmentContent() {
   const currentTyreQty = isBuyingShopTyres
     ? shopTyreQuantity
     : serviceType === "FITTING"
-    ? (tyreCount === "other" ? 4 : Number(tyreCount) || 4)
-    : serviceType === "REPAIR"
-    ? Number(repairTyreCount) || 1
-    : 1;
+      ? (tyreCount === "other" ? 4 : Number(tyreCount) || 4)
+      : serviceType === "REPAIR"
+        ? Number(repairTyreCount) || 1
+        : 1;
 
-  const tyreSubtotal = isBuyingShopTyres && chosenShopTyre ? chosenShopTyre.price * shopTyreQuantity : 0;
-  const montageUnit = serviceType === "REPAIR" ? 25.0 : 19.99;
+  const shopTyreCondition = isBuyingShopTyres && chosenShopTyre ? chosenShopTyre.condition : null;
+  const eligibleTyreQty =
+    serviceType === "FITTING"
+      ? getEligibleTyreCount(
+          [{ quantity: currentTyreQty, condition: shopTyreCondition }],
+          siteSettings
+        )
+      : 0;
+
+  const tyreOriginalSubtotal = isBuyingShopTyres && chosenShopTyre ? chosenShopTyre.price * shopTyreQuantity : 0;
+  const tyreSubtotal =
+    isBuyingShopTyres && chosenShopTyre
+      ? applyTyreDiscount(chosenShopTyre.price, eligibleTyreQty, siteSettings, chosenShopTyre.condition) * shopTyreQuantity
+      : 0;
+  const baseMontageUnit =
+    serviceType === "REPAIR"
+      ? 25.0
+      : getMontagePriceForTyre(
+        {
+          size: chosenShopTyre?.size || tyreSize || null,
+        },
+        siteSettings
+      );
+  const montageDiscountInfo =
+    serviceType === "FITTING"
+      ? getMontageDiscountInfo(eligibleTyreQty, siteSettings)
+      : { enabled: false, percent: 0, minTyres: 4, target: "MONTAGE" as const, condition: "ALL" as const, applied: false, appliedToMontage: false, appliedToTyres: false, syncBanner: false, bannerText: "" };
+  const montageUnit =
+    serviceType === "FITTING"
+      ? applyMontageDiscount(baseMontageUnit, eligibleTyreQty, siteSettings, shopTyreCondition)
+      : baseMontageUnit;
+  const montageOriginalSubtotal = baseMontageUnit * currentTyreQty;
   const montageSubtotal = montageUnit * currentTyreQty;
   const grandTotal = tyreSubtotal + montageSubtotal;
 
@@ -1373,1179 +1404,1207 @@ function AppointmentContent() {
             <>
               {/* Stepper Progress Bar */}
               <div className="appt-stepper" aria-label="Voortgang afspraak">
-            {[
-              { num: 1, label: "Dienst", icon: <TyreIcon size={16} /> },
-              { num: 2, label: "Datum & Uur", icon: <ClockIcon size={16} /> },
-              { num: 3, label: "Voertuig", icon: <CarIcon size={16} /> },
-              { num: 4, label: "Gegevens", icon: <UserIcon size={16} /> },
-            ].map((s) => {
-              const isPast = typeof currentStep === "number" && currentStep > s.num;
-              const isActive = currentStep === s.num;
-              return (
-                <button
-                  key={s.num}
-                  type="button"
-                  onClick={() => goToStep(s.num)}
-                  disabled={typeof currentStep === "number" && currentStep < s.num}
-                  className={`appt-step-btn ${isActive ? "appt-step-btn--active" : ""} ${isPast ? "appt-step-btn--completed" : ""
-                    }`}
-                >
-                  <div className="appt-step-circle">
-                    {isPast ? <CheckIcon size={14} /> : s.icon}
-                  </div>
-                  <span className="appt-step-label">
-                    <span className="appt-step-sub">Stap {s.num}</span>
-                    <span className="appt-step-main">{s.label}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* User Logged-in Notice */}
-          {user && (
-            <div className="appt-auth-badge">
-              <span className="appt-auth-icon" style={{ display: "inline-flex", alignItems: "center" }}>
-                <ShieldCheckIcon size={16} />
-              </span>
-              <span>
-                Ingelogd als <strong>{user.name}</strong> ({user.email}) — uw afspraak wordt direct bevestigd zonder e-mailcode.
-              </span>
-            </div>
-          )}
-
-          {/* Shop Closed Notice */}
-          {siteSettings.shop_open === "false" && (
-            <div style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", color: "#fca5a5", padding: "14px 18px", borderRadius: 10, marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
-              <AlertTriangleIcon size={20} />
-              <div>
-                <strong style={{ display: "block", color: "#ffffff", fontSize: "0.95rem" }}>Werkplaats momenteel gesloten</strong>
-                <span style={{ fontSize: "0.85rem" }}>
-                  {siteSettings.shop_message || `Onze werkplaats is momenteel tijdelijk gesloten voor nieuwe online afspraken. Neem telefonisch contact op via ${siteSettings.contact_phone || "+32 467871205"} voor spoedgevallen.`}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Error Message */}
-          {stepError && <div className="appt-alert-error" role="alert">{stepError}</div>}
-
-          {/* ─────────────────────────────────────────────────────────────────
-              STEP 1: SELECT SERVICE & SMART TYRE OPTIONS
-              ───────────────────────────────────────────────────────────────── */}
-          {currentStep === 1 && (
-            <div className="appt-step-card animate-step">
-              <div className="appt-step-heading">
-                <span className="appt-step-badge">Stap 1 van 4</span>
-                <h2 className="appt-step-title">Kies het gewenste type service</h2>
-                <p className="appt-step-desc">
-                  Selecteer de werkzaamheden die wij voor u mogen uitvoeren in onze werkplaats.
-                </p>
-              </div>
-
-              {/* Service Selection Grid */}
-              <div className="appt-service-grid">
-                {APPOINTMENT_TYPES.map((type) => {
-                  const isSelected = serviceType === type.value;
+                {[
+                  { num: 1, label: "Dienst", icon: <TyreIcon size={16} /> },
+                  { num: 2, label: "Datum & Uur", icon: <ClockIcon size={16} /> },
+                  { num: 3, label: "Voertuig", icon: <CarIcon size={16} /> },
+                  { num: 4, label: "Gegevens", icon: <UserIcon size={16} /> },
+                ].map((s) => {
+                  const isPast = typeof currentStep === "number" && currentStep > s.num;
+                  const isActive = currentStep === s.num;
                   return (
-                    <div
-                      key={type.value}
-                      onClick={() => setServiceType(type.value)}
-                      className={`appt-service-card ${isSelected ? "appt-service-card--selected" : ""}`}
+                    <button
+                      key={s.num}
+                      type="button"
+                      onClick={() => goToStep(s.num)}
+                      disabled={typeof currentStep === "number" && currentStep < s.num}
+                      className={`appt-step-btn ${isActive ? "appt-step-btn--active" : ""} ${isPast ? "appt-step-btn--completed" : ""
+                        }`}
                     >
-                      <div className="appt-service-header">
-                        <span className="appt-service-icon" style={{ display: "inline-flex", alignItems: "center", color: isSelected ? "var(--primary)" : "inherit" }}>
-                          {type.icon}
-                        </span>
-                        <span className="appt-service-duration">{type.duration}</span>
+                      <div className="appt-step-circle">
+                        {isPast ? <CheckIcon size={14} /> : s.icon}
                       </div>
-                      <h3 className="appt-service-name">{type.label}</h3>
-                      <p className="appt-service-desc">{type.desc}</p>
-                      <div className="appt-service-selector">
-                        <span className={`appt-radio-dot ${isSelected ? "appt-radio-dot--checked" : ""}`} />
-                        <span className="appt-radio-text">
-                          {isSelected ? "Geselecteerd" : "Kiezen"}
-                        </span>
-                      </div>
-                    </div>
+                      <span className="appt-step-label">
+                        <span className="appt-step-sub">Stap {s.num}</span>
+                        <span className="appt-step-main">{s.label}</span>
+                      </span>
+                    </button>
                   );
                 })}
               </div>
 
-              {/* ── CASE 1: FITTING (User may have own tyres OR buy from shop) ── */}
-              {serviceType === "FITTING" && (
-                <div className="appt-service-extra-box">
-                  <label className="appt-subgroup-label text-base font-bold">
-                    Heeft u al eigen banden, of wilt u banden bij ons aankopen?
-                  </label>
-
-                  <div className="appt-source-grid">
-                    {/* Option 1: Own tyres */}
-                    <div
-                      onClick={() => setTyreSource("own")}
-                      className={`appt-source-card ${tyreSource === "own" ? "appt-source-card--active" : ""}`}
-                    >
-                      <div className="appt-source-header">
-                        <span className="appt-source-icon" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
-                          <PackageIcon size={20} />
-                        </span>
-                        <span className="appt-source-title">Ik heb al eigen banden</span>
-                      </div>
-                      <p className="appt-source-desc">
-                        U brengt uw eigen nieuwe of gebruikte banden mee (bijv. in de kofferbak) voor professionele montage en balanceren.
-                      </p>
-                      <div className="appt-source-radio">
-                        <span className={`appt-radio-dot ${tyreSource === "own" ? "appt-radio-dot--checked" : ""}`} />
-                        <span className="text-xs font-semibold">{tyreSource === "own" ? "Gekozen" : "Selecteren"}</span>
-                      </div>
-                    </div>
-
-                    {/* Option 2: Buy from shop */}
-                    <div
-                      onClick={() => setTyreSource("shop")}
-                      className={`appt-source-card ${tyreSource === "shop" ? "appt-source-card--active" : ""}`}
-                    >
-                      <div className="appt-source-header">
-                        <span className="appt-source-icon" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
-                          <ShoppingCartIcon size={20} />
-                        </span>
-                        <span className="appt-source-title">Banden aankopen bij Gent Bandenservice</span>
-                      </div>
-                      <p className="appt-source-desc">
-                        Kies direct uit onze ruime werkplaatsvoorraad nieuwe of geteste tweedehands banden van topmerken.
-                      </p>
-                      <div className="appt-source-radio">
-                        <span className={`appt-radio-dot ${tyreSource === "shop" ? "appt-radio-dot--checked" : ""}`} />
-                        <span className="text-xs font-semibold">{tyreSource === "shop" ? "Gekozen" : "Selecteren"}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Sub-section A: Own tyres quantity */}
-                  {tyreSource === "own" && (
-                    <div className="appt-subgroup" style={{ marginTop: 18 }}>
-                      <label className="appt-subgroup-label">Aantal banden dat u meebrengt voor montage:</label>
-                      <div className="appt-pill-group">
-                        {(
-                          [
-                            { id: "2", label: "2 banden (voor- of achteras)" },
-                            { id: "4", label: "4 banden (complete set)" },
-                            { id: "other", label: "1 band / anders" },
-                          ] as const
-                        ).map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => setTyreCount(opt.id)}
-                            className={`appt-pill ${tyreCount === opt.id ? "appt-pill--active" : ""}`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Sub-section B: Buy tyres from shop - Catalogue browser */}
-                  {tyreSource === "shop" && (
-                    <div className="appt-shop-tyre-section">
-                      <div className="appt-shop-tyre-header">
-                        <div>
-                          <h4 className="font-bold text-dark text-base">Selecteer uw gewenste banden uit onze voorraad</h4>
-                          <p className="text-xs text-muted">Kies een band en het aantal stuks voor uw afspraak.</p>
-                        </div>
-                        {/* Quantity switch */}
-                        <div className="appt-qty-switch">
-                          <span className="text-xs font-semibold text-muted">Aantal:</span>
-                          <button
-                            type="button"
-                            onClick={() => setShopTyreQuantity(2)}
-                            className={`appt-qty-btn ${shopTyreQuantity === 2 ? "appt-qty-btn--active" : ""}`}
-                          >
-                            2 stuks
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShopTyreQuantity(4)}
-                            className={`appt-qty-btn ${shopTyreQuantity === 4 ? "appt-qty-btn--active" : ""}`}
-                          >
-                            4 stuks (set)
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Search & Filter controls */}
-                      <div className="appt-tyre-controls">
-                        <div style={{ position: "relative", flex: 1 }}>
-                          <input
-                            type="text"
-                            placeholder="Zoek op maat (bv. 205/55 R16) of merk (bv. Michelin)..."
-                            value={tyreSearchQuery}
-                            onChange={(e) => setTyreSearchQuery(e.target.value)}
-                            className="appt-input appt-tyre-search"
-                            style={{ width: "100%", paddingRight: tyreSearchQuery ? 32 : undefined }}
-                          />
-                          {tyreSearchQuery && (
-                            <button
-                              type="button"
-                              onClick={() => setTyreSearchQuery("")}
-                              style={{
-                                position: "absolute",
-                                right: 10,
-                                top: "50%",
-                                transform: "translateY(-50%)",
-                                background: "none",
-                                border: "none",
-                                color: "var(--muted)",
-                                cursor: "pointer",
-                                padding: 4,
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                              title="Zoekopdracht wissen"
-                            >
-                              <XIcon size={14} />
-                            </button>
-                          )}
-                        </div>
-                        <div className="appt-condition-tabs">
-                          <button
-                            type="button"
-                            onClick={() => setTyreFilterCondition("ALL")}
-                            className={`appt-cond-tab ${tyreFilterCondition === "ALL" ? "appt-cond-tab--active" : ""}`}
-                          >
-                            Alle
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setTyreFilterCondition("NEW")}
-                            className={`appt-cond-tab ${tyreFilterCondition === "NEW" ? "appt-cond-tab--active" : ""}`}
-                          >
-                            Nieuw
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setTyreFilterCondition("USED")}
-                            className={`appt-cond-tab ${tyreFilterCondition === "USED" ? "appt-cond-tab--active" : ""}`}
-                          >
-                            Tweedehands
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Tyre cards list */}
-                      {loadingTyres ? (
-                        <div className="appt-tyres-loading">
-                          <span className="appt-spinner-dark" />
-                          <span>Bandencatalogus laden...</span>
-                        </div>
-                      ) : filteredTyres.length === 0 ? (
-                        <div className="appt-tyres-empty">
-                          <p>Geen banden gevonden met &quot;{tyreSearchQuery}&quot;.</p>
-                          <button
-                            type="button"
-                            onClick={() => { setTyreSearchQuery(""); setTyreFilterCondition("ALL"); }}
-                            className="appt-btn appt-btn--outline btn--sm mt-2"
-                          >
-                            Filters wissen
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="appt-tyres-scrollable-grid">
-                          {filteredTyres.map((t) => {
-                            const isChosen = selectedTyreId === t.id;
-                            const totalPrice = (t.price * shopTyreQuantity).toFixed(2);
-                            const imgUrl = t.images?.[0]?.url || (t.condition === "NEW" ? "/nieuw-banden.png" : "/tweedehands-banden.png");
-
-                            return (
-                              <div
-                                key={t.id}
-                                onClick={() => setSelectedTyreId(t.id)}
-                                className={`appt-tyre-item-card ${isChosen ? "appt-tyre-item-card--chosen" : ""}`}
-                              >
-                                <div className="appt-tyre-thumb">
-                                  <Image
-                                    src={imgUrl}
-                                    alt={`${t.brand} ${t.model}`}
-                                    width={56}
-                                    height={56}
-                                    className="object-contain"
-                                    unoptimized
-                                  />
-                                </div>
-                                <div className="appt-tyre-info">
-                                  <div className="appt-tyre-brand-line">
-                                    <span className="appt-tyre-brand font-bold">{t.brand}</span>
-                                    <span className="appt-tyre-model">{t.model}</span>
-                                    <span className={`appt-badge-cond ${t.condition === "NEW" ? "appt-badge-cond--new" : "appt-badge-cond--used"}`}>
-                                      {t.condition === "NEW" ? "Nieuw" : `Gebruikt${t.treadDepth ? ` • ${t.treadDepth}mm` : ""}`}
-                                    </span>
-                                  </div>
-                                  <div className="appt-tyre-size-line">
-                                    <span className="appt-tyre-size font-semibold text-primary">{t.size}</span>
-                                    <span className="appt-tyre-season text-xs text-muted" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                                      {t.season === "SUMMER" ? (
-                                        <>
-                                          <SunIcon size={12} />
-                                          <span>Zomer</span>
-                                        </>
-                                      ) : t.season === "WINTER" ? (
-                                        <>
-                                          <SnowflakeIcon size={12} />
-                                          <span>Winter</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <LeafIcon size={12} />
-                                          <span>All-season</span>
-                                        </>
-                                      )}
-                                    </span>
-                                    {t.stock > 0 ? (
-                                      <span className="appt-tyre-stock text-xs text-emerald-700 font-medium">● {deliveryInfo.inStockText}</span>
-                                    ) : (
-                                      <span className="appt-tyre-stock text-xs text-blue-700 font-medium">● Levertijd {deliveryInfo.min}–{deliveryInfo.max} {deliveryInfo.unit}</span>
-                                    )}
-                                  </div>
-                                </div>
-                                <div className="appt-tyre-pricing">
-                                  <span className="appt-tyre-unit-price font-bold text-dark">€{t.price.toFixed(2)} <span className="text-xs font-normal text-muted">/st</span></span>
-                                  <span className="appt-tyre-total-price text-xs font-semibold text-primary">
-                                    {shopTyreQuantity}x = €{totalPrice}
-                                  </span>
-                                  <div className={`appt-tyre-check ${isChosen ? "appt-tyre-check--checked" : ""}`} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 3 }}>
-                                    {isChosen ? (
-                                      <>
-                                        <CheckIcon size={13} />
-                                        <span>Gekozen</span>
-                                      </>
-                                    ) : (
-                                      "Kiezen"
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {/* Summary banner of chosen tyre */}
-                      {chosenShopTyre && (
-                        <div className="appt-tyre-selected-banner">
-                          <span className="text-xl" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
-                            <TyreIcon size={22} />
-                          </span>
-                          <div className="flex-grow">
-                            <span className="text-xs text-muted block">Geselecteerde aankoop bij montage:</span>
-                            <strong className="text-sm text-dark">
-                              {shopTyreQuantity}x {chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size}) — €{(chosenShopTyre.price * shopTyreQuantity).toFixed(2)}
-                            </strong>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* ── CASE 2: REPAIR (Tyre selection NOT needed - just repair count) ── */}
-              {serviceType === "REPAIR" && (
-                <div className="appt-service-info-box">
-                  <div className="flex items-center gap-3 mb-2">
-                    <span className="text-2xl" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
-                      <WrenchIcon size={24} />
-                    </span>
-                    <div>
-                      <strong className="text-dark block font-bold text-sm">Bandenreparatie in onze werkplaats</strong>
-                      <span className="text-xs text-muted">
-                        Wij herstellen uw lekke band met een vakkundige prop of binnenband-vulcanisatie. U hoeft geen banden aan te kopen.
-                      </span>
-                    </div>
-                  </div>
-                  <div className="appt-subgroup" style={{ marginTop: 12 }}>
-                    <label className="appt-subgroup-label">Aantal te herstellen banden:</label>
-                    <div className="appt-pill-group">
-                      <button
-                        type="button"
-                        onClick={() => setRepairTyreCount("1")}
-                        className={`appt-pill ${repairTyreCount === "1" ? "appt-pill--active" : ""}`}
-                      >
-                        1 lekke band (standaard)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRepairTyreCount("2")}
-                        className={`appt-pill ${repairTyreCount === "2" ? "appt-pill--active" : ""}`}
-                      >
-                        2 banden
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ── CASE 3: INSPECTION (No tyre selection needed) ── */}
-              {serviceType === "INSPECTION" && (
-                <div className="appt-service-info-box">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
-                      <SearchIcon size={24} />
-                    </span>
-                    <div>
-                      <strong className="text-dark block font-bold text-sm">Inspectie & Wielenwissel</strong>
-                      <span className="text-xs text-muted">
-                        Onze monteurs controleren uw bandenspanning, profieldiepte, loopvlak en algemene slijtage. Er is geen bandenselectie nodig; wij werken aan uw huidige wielen.
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ── CASE 4: OTHER (No tyre selection needed) ── */}
-              {serviceType === "OTHER" && (
-                <div className="appt-service-info-box">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
-                      <MessageSquareIcon size={24} />
-                    </span>
-                    <div>
-                      <strong className="text-dark block font-bold text-sm">Maatwerk of Specialistisch Advies</strong>
-                      <span className="text-xs text-muted">
-                        Geen bandenselectie nodig in deze stap. In stap 3 kunt u uw wensen, velgen of specifieke vragen vrij toelichten.
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {stepError && (
-                <div className="appt-alert-error" role="alert" style={{ marginTop: 20 }}>
-                  {stepError}
-                </div>
-              )}
-
-              <div className="appt-nav-actions">
-                <div />
-                <button
-                  type="button"
-                  onClick={() => goToStep(2)}
-                  className="appt-btn appt-btn--primary appt-btn--lg"
-                >
-                  Volgende stap: Datum & Tijd →
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ─────────────────────────────────────────────────────────────────
-              STEP 2: DATE & TIME (SMART AVAILABILITY)
-              ───────────────────────────────────────────────────────────────── */}
-          {currentStep === 2 && (
-            <div className="appt-step-card animate-step">
-              <div className="appt-step-heading">
-                <span className="appt-step-badge">Stap 2 van 4</span>
-                <h2 className="appt-step-title">Kies een datum en tijdstip</h2>
-                <p className="appt-step-desc">
-                  Beschikbare tijdsloten worden automatisch in real-time gecontroleerd.
-                </p>
-              </div>
-
-              <div className="appt-datetime-layout">
-                {/* Date selection */}
-                <div className="appt-date-section">
-                  <label className="appt-field-label">1. Kies een datum *</label>
-
-                  {/* ── Lead-time notice for out-of-stock tyres ─────── */}
-                  {serviceType === "FITTING" &&
-                    tyreSource === "shop" &&
-                    chosenShopTyre &&
-                    Number(chosenShopTyre.stock) <= 0 && (
-                    <div className="appt-leadtime-notice" role="status">
-                      <span className="appt-leadtime-icon" aria-hidden="true">
-                        <PackageIcon size={18} />
-                      </span>
-                      <div className="appt-leadtime-body">
-                        <strong>Levering via centrale voorraad ({deliveryInfo.min}–{deliveryInfo.max} {deliveryInfo.unit})</strong>
-                        <p>
-                          Voor <strong>{chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size})</strong> worden uw banden tijdig klaargezet via onze leverancier. Uw vroegst mogelijke montagedatum is{" "}
-                          <strong>
-                            {new Date(minDateStr + "T12:00:00").toLocaleDateString("nl-BE", {
-                              weekday: "long",
-                              day: "numeric",
-                              month: "long",
-                            })}
-                          </strong>.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ── In-stock confirmation badge ─────────────────── */}
-                  {serviceType === "FITTING" &&
-                    tyreSource === "shop" &&
-                    chosenShopTyre &&
-                    Number(chosenShopTyre.stock) > 0 && (
-                    <div className="appt-instock-notice" role="status">
-                      <span aria-hidden="true">✓</span>
-                      <span>
-                        <strong>{chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size})</strong> is direct op voorraad in onze werkplaats — montage is al mogelijk vanaf <strong>morgen</strong>.
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Quick date picks */}
-                  <div className="appt-quick-dates">
-                    {/* Dynamically compute quick-pick dates that respect minDateStr */}
-                    {(() => {
-                      const min = minDateStr ? new Date(minDateStr + "T12:00:00") : new Date();
-
-                      function nextOpen(base: Date, extraDays: number): string {
-                        const d = new Date(base);
-                        let added = 0;
-                        while (added < extraDays) {
-                          d.setDate(d.getDate() + 1);
-                          if (d.getDay() !== 0) added++;
-                        }
-                        if (d.getDay() === 0) d.setDate(d.getDate() + 1);
-                        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-                      }
-
-                      function labelFor(dateStr: string): string {
-                        const d = new Date(dateStr + "T12:00:00");
-                        return d.toLocaleDateString("nl-BE", { weekday: "short", day: "numeric", month: "short" });
-                      }
-
-                      const q1 = minDateStr; // earliest available
-                      const q2 = nextOpen(min, 1);
-                      const q3 = nextOpen(min, 2);
-
-                      return [
-                        { label: labelFor(q1), date: q1, hint: "Vroegste dag" },
-                        { label: labelFor(q2), date: q2, hint: "+1 dag" },
-                        { label: labelFor(q3), date: q3, hint: "+2 dagen" },
-                      ].map(({ label, date, hint }) => (
-                        <button
-                          key={date}
-                          type="button"
-                          onClick={() => setSelectedDate(date)}
-                          className={`appt-quick-date-btn ${selectedDate === date ? "appt-quick-date-btn--active" : ""}`}
-                          title={hint}
-                        >
-                          {label}
-                        </button>
-                      ));
-                    })()}
-                  </div>
-
-                  <input
-                    type="date"
-                    min={minDateStr}
-                    value={selectedDate}
-                    onChange={(e) => {
-                      if (e.target.value >= minDateStr) {
-                        setSelectedDate(e.target.value);
-                      }
-                    }}
-                    className="appt-input appt-date-input"
-                    required
-                  />
-
-                  {isClosedDay && (
-                    <div className="appt-sunday-warning">
-                      <AlertTriangleIcon size={16} />
-                      <span>Wij zijn op <strong>zondag gesloten</strong>. Gelieve een werkdag of zaterdag te selecteren.</span>
-                    </div>
-                  )}
-
-                  <div className="appt-opening-box">
-                    <strong><ClockIcon size={14} style={{ display: "inline-block", verticalAlign: "middle", marginRight: 6 }} />Openingsuren:</strong>
-                    <div>{siteSettings.opening_hours || "Maandag – Zaterdag: 09:00 – 18:00"}</div>
-                    <div>Zondag: Gesloten</div>
-                  </div>
-                </div>
-
-                {/* Time selection */}
-                <div className="appt-time-section">
-                  <div className="appt-time-section-header">
-                    <label className="appt-field-label">
-                      2. Kies een tijdstip *
-                    </label>
-
-                    {/* Live availability indicator */}
-                    {!isClosedDay && (
-                      <span className="appt-avail-pill">
-                        {checkingAvailability ? (
-                          <span className="appt-avail-loading">Controleer sloten...</span>
-                        ) : totalAvailableSlots !== null ? (
-                          totalAvailableSlots > 0 ? (
-                            <span className="text-emerald-700 font-semibold" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                              <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#10b981", display: "inline-block" }} />
-                              {totalAvailableSlots} slot{totalAvailableSlots === 1 ? "" : "en"} vrij
-                            </span>
-                          ) : (
-                            <span className="text-red-600 font-semibold" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                              <XCircleIcon size={14} /> Volzet op deze dag
-                            </span>
-                          )
-                        ) : null}
-                      </span>
-                    )}
-                  </div>
-
-                  {isClosedDay ? (
-                    <p className="appt-closed-msg">Kies eerst een openingsdag (maandag t.e.m. zaterdag).</p>
-                  ) : checkingAvailability && morningSlots.length === 0 ? (
-                    <div className="appt-slots-loading-box">
-                      <span className="appt-spinner-dark" />
-                      <span>Beschikbaarheid ophalen...</span>
-                    </div>
-                  ) : (
-                    <>
-                      {/* Morning slots */}
-                      <div className="appt-timeslot-group">
-                        <span className="appt-timeslot-group-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                          <SunriseIcon size={16} /> Ochtend
-                        </span>
-                        <div className="appt-slots-grid">
-                          {morningSlots.map((slot) => {
-                            const isSelected = selectedTime === slot.time;
-                            const isClickable = slot.available;
-                            return (
-                              <button
-                                key={slot.time}
-                                type="button"
-                                disabled={!isClickable}
-                                onClick={() => isClickable && setSelectedTime(slot.time)}
-                                title={slot.reason}
-                                className={`appt-slot-btn ${isSelected ? "appt-slot-btn--selected" : ""
-                                  } ${slot.booked ? "appt-slot-btn--booked" : ""} ${slot.isPast ? "appt-slot-btn--past" : ""
-                                  }`}
-                              >
-                                <span className="appt-slot-time-text">{slot.time}</span>
-                                {slot.booked && <span className="appt-slot-status-tag">Bezet</span>}
-                                {slot.isPast && <span className="appt-slot-status-tag">Voorbij</span>}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Afternoon slots */}
-                      <div className="appt-timeslot-group">
-                        <span className="appt-timeslot-group-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                          <SunIcon size={16} /> Namiddag
-                        </span>
-                        <div className="appt-slots-grid">
-                          {afternoonSlots.map((slot) => {
-                            const isSelected = selectedTime === slot.time;
-                            const isClickable = slot.available;
-                            return (
-                              <button
-                                key={slot.time}
-                                type="button"
-                                disabled={!isClickable}
-                                onClick={() => isClickable && setSelectedTime(slot.time)}
-                                title={slot.reason}
-                                className={`appt-slot-btn ${isSelected ? "appt-slot-btn--selected" : ""
-                                  } ${slot.booked ? "appt-slot-btn--booked" : ""} ${slot.isPast ? "appt-slot-btn--past" : ""
-                                  }`}
-                              >
-                                <span className="appt-slot-time-text">{slot.time}</span>
-                                {slot.booked && <span className="appt-slot-status-tag">Bezet</span>}
-                                {slot.isPast && <span className="appt-slot-status-tag">Voorbij</span>}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Selection summary pill */}
-              {selectedDate && selectedTime && !isClosedDay && (
-                <div className="appt-selection-callout">
-                  <span className="appt-selection-icon">
-                    <CalendarIcon size={18} />
+              {/* User Logged-in Notice */}
+              {user && (
+                <div className="appt-auth-badge">
+                  <span className="appt-auth-icon" style={{ display: "inline-flex", alignItems: "center" }}>
+                    <ShieldCheckIcon size={16} />
                   </span>
                   <span>
-                    Uw keuze: <strong>{formatHumanDate(selectedDate)}</strong> om <strong>{selectedTime} uur</strong>
+                    Ingelogd als <strong>{user.name}</strong> ({user.email}) — uw afspraak wordt direct bevestigd zonder e-mailcode.
                   </span>
                 </div>
               )}
 
-              {stepError && (
-                <div className="appt-alert-error" role="alert" style={{ marginTop: 20 }}>
-                  {stepError}
+              {/* Shop Closed Notice */}
+              {siteSettings.shop_open === "false" && (
+                <div style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", color: "#fca5a5", padding: "14px 18px", borderRadius: 10, marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
+                  <AlertTriangleIcon size={20} />
+                  <div>
+                    <strong style={{ display: "block", color: "#ffffff", fontSize: "0.95rem" }}>Werkplaats momenteel gesloten</strong>
+                    <span style={{ fontSize: "0.85rem" }}>
+                      {siteSettings.shop_message || `Onze werkplaats is momenteel tijdelijk gesloten voor nieuwe online afspraken. Neem telefonisch contact op via ${siteSettings.contact_phone || "+32 467871205"} voor spoedgevallen.`}
+                    </span>
+                  </div>
                 </div>
               )}
 
-              <div className="appt-nav-actions">
-                <button
-                  type="button"
-                  onClick={() => goToStep(1)}
-                  className="appt-btn appt-btn--outline"
-                >
-                  ← Vorige stap
-                </button>
-                <button
-                  type="button"
-                  onClick={() => goToStep(3)}
-                  disabled={!selectedDate || !selectedTime || isClosedDay}
-                  className="appt-btn appt-btn--primary appt-btn--lg"
-                >
-                  Volgende stap: Voertuig →
-                </button>
-              </div>
-            </div>
-          )}
+              {/* Error Message */}
+              {stepError && <div className="appt-alert-error" role="alert">{stepError}</div>}
 
-          {/* ─────────────────────────────────────────────────────────────────
-              STEP 3: VEHICLE & DETAILS
+              {/* ─────────────────────────────────────────────────────────────────
+              STEP 1: SELECT SERVICE & SMART TYRE OPTIONS
               ───────────────────────────────────────────────────────────────── */}
-          {currentStep === 3 && (
-            <div className="appt-step-card animate-step">
-              <div className="appt-step-heading">
-                <span className="appt-step-badge">Stap 3 van 4</span>
-                <h2 className="appt-step-title">Voertuiggegevens & Wensen</h2>
-                <p className="appt-step-desc">
-                  Help ons voor te bereiden door uw wagen of gewenste specificaties door te geven.
-                </p>
-              </div>
-
-              <div className="appt-fields-stack">
-                <div className="appt-field-row">
-                  <div className="appt-field-col">
-                    <label className="appt-field-label">Merk & Model wagen *</label>
-                    <input
-                      type="text"
-                      className="appt-input"
-                      placeholder="bijv. Volkswagen Golf 7, BMW 3 Serie, Renault Clio"
-                      value={vehicleBrandModel}
-                      onChange={(e) => setVehicleBrandModel(e.target.value)}
-                    />
+              {currentStep === 1 && (
+                <div className="appt-step-card animate-step">
+                  <div className="appt-step-heading">
+                    <span className="appt-step-badge">Stap 1 van 4</span>
+                    <h2 className="appt-step-title">Kies het gewenste type service</h2>
+                    <p className="appt-step-desc">
+                      Selecteer de werkzaamheden die wij voor u mogen uitvoeren in onze werkplaats.
+                    </p>
                   </div>
-                  <div className="appt-field-col">
-                    <label className="appt-field-label">
-                      Nummerplaat / Kenteken (optioneel)
-                    </label>
-                    <div className={`appt-plate-badge-wrap ${plateResult.isValid ? "appt-plate-badge-wrap--valid" : ""}`}>
-                      <div className={`appt-plate-euroband ${plateResult.country === "NL" ? "appt-plate-euroband--nl" : ""}`}>
-                        <span className="appt-plate-euro-stars">★★★★</span>
-                        <span className="appt-plate-country-code">{plateResult.country === "NL" ? "NL" : "B"}</span>
+
+                  {/* Service Selection Grid */}
+                  <div className="appt-service-grid">
+                    {APPOINTMENT_TYPES.map((type) => {
+                      const isSelected = serviceType === type.value;
+                      return (
+                        <div
+                          key={type.value}
+                          onClick={() => setServiceType(type.value)}
+                          className={`appt-service-card ${isSelected ? "appt-service-card--selected" : ""}`}
+                        >
+                          <div className="appt-service-header">
+                            <span className="appt-service-icon" style={{ display: "inline-flex", alignItems: "center", color: isSelected ? "var(--primary)" : "inherit" }}>
+                              {type.icon}
+                            </span>
+                            <span className="appt-service-duration">{type.duration}</span>
+                          </div>
+                          <h3 className="appt-service-name">{type.label}</h3>
+                          <p className="appt-service-desc">{type.desc}</p>
+                          <div className="appt-service-selector">
+                            <span className={`appt-radio-dot ${isSelected ? "appt-radio-dot--checked" : ""}`} />
+                            <span className="appt-radio-text">
+                              {isSelected ? "Geselecteerd" : "Kiezen"}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* ── CASE 1: FITTING (User may have own tyres OR buy from shop) ── */}
+                  {serviceType === "FITTING" && (
+                    <div className="appt-service-extra-box">
+                      <label className="appt-subgroup-label text-base font-bold">
+                        Heeft u al eigen banden, of wilt u banden bij ons aankopen?
+                      </label>
+
+                      <div className="appt-source-grid">
+                        {/* Option 1: Own tyres */}
+                        <div
+                          onClick={() => setTyreSource("own")}
+                          className={`appt-source-card ${tyreSource === "own" ? "appt-source-card--active" : ""}`}
+                        >
+                          <div className="appt-source-header">
+                            <span className="appt-source-icon" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
+                              <PackageIcon size={20} />
+                            </span>
+                            <span className="appt-source-title">Ik heb al eigen banden</span>
+                          </div>
+                          <p className="appt-source-desc">
+                            U brengt uw eigen nieuwe of gebruikte banden mee (bijv. in de kofferbak) voor professionele montage en balanceren.
+                          </p>
+                          <div className="appt-source-radio">
+                            <span className={`appt-radio-dot ${tyreSource === "own" ? "appt-radio-dot--checked" : ""}`} />
+                            <span className="text-xs font-semibold">{tyreSource === "own" ? "Gekozen" : "Selecteren"}</span>
+                          </div>
+                        </div>
+
+                        {/* Option 2: Buy from shop */}
+                        <div
+                          onClick={() => setTyreSource("shop")}
+                          className={`appt-source-card ${tyreSource === "shop" ? "appt-source-card--active" : ""}`}
+                        >
+                          <div className="appt-source-header">
+                            <span className="appt-source-icon" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
+                              <ShoppingCartIcon size={20} />
+                            </span>
+                            <span className="appt-source-title">Banden aankopen bij Gent Bandenservice</span>
+                          </div>
+                          <p className="appt-source-desc">
+                            Kies direct uit onze ruime werkplaatsvoorraad nieuwe of geteste tweedehands banden van topmerken.
+                          </p>
+                          <div className="appt-source-radio">
+                            <span className={`appt-radio-dot ${tyreSource === "shop" ? "appt-radio-dot--checked" : ""}`} />
+                            <span className="text-xs font-semibold">{tyreSource === "shop" ? "Gekozen" : "Selecteren"}</span>
+                          </div>
+                        </div>
                       </div>
-                      <input
-                        type="text"
-                        className="appt-plate-input"
-                        placeholder="1-ABC-123"
-                        value={vehiclePlate}
-                        onChange={handlePlateInputChange}
-                        maxLength={12}
-                        autoComplete="off"
-                        spellCheck="false"
-                      />
-                      {plateResult.isValid && (
-                        <div className="appt-plate-indicator">
-                          <span className="appt-plate-check-icon" title={plateResult.typeDesc}>
-                            <CheckIcon size={12} strokeWidth={2.5} />
-                          </span>
+
+                      {/* Sub-section A: Own tyres quantity */}
+                      {tyreSource === "own" && (
+                        <div className="appt-subgroup" style={{ marginTop: 18 }}>
+                          <label className="appt-subgroup-label">Aantal banden dat u meebrengt voor montage:</label>
+                          <div className="appt-pill-group">
+                            {(
+                              [
+                                { id: "2", label: "2 banden (voor- of achteras)" },
+                                { id: "4", label: "4 banden (complete set)" },
+                                { id: "other", label: "1 band / anders" },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setTyreCount(opt.id)}
+                                className={`appt-pill ${tyreCount === opt.id ? "appt-pill--active" : ""}`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Sub-section B: Buy tyres from shop - Catalogue browser */}
+                      {tyreSource === "shop" && (
+                        <div className="appt-shop-tyre-section">
+                          <div className="appt-shop-tyre-header">
+                            <div>
+                              <h4 className="font-bold text-dark text-base">Selecteer uw gewenste banden uit onze voorraad</h4>
+                              <p className="text-xs text-muted">Kies een band en het aantal stuks voor uw afspraak.</p>
+                            </div>
+                            {/* Quantity switch */}
+                            <div className="appt-qty-switch">
+                              <span className="text-xs font-semibold text-muted">Aantal:</span>
+                              <button
+                                type="button"
+                                onClick={() => setShopTyreQuantity(2)}
+                                className={`appt-qty-btn ${shopTyreQuantity === 2 ? "appt-qty-btn--active" : ""}`}
+                              >
+                                2 stuks
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setShopTyreQuantity(4)}
+                                className={`appt-qty-btn ${shopTyreQuantity === 4 ? "appt-qty-btn--active" : ""}`}
+                              >
+                                4 stuks (set)
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Search & Filter controls */}
+                          <div className="appt-tyre-controls">
+                            <div style={{ position: "relative", flex: 1 }}>
+                              <input
+                                type="text"
+                                placeholder="Zoek op maat (bv. 205/55 R16) of merk (bv. Michelin)..."
+                                value={tyreSearchQuery}
+                                onChange={(e) => setTyreSearchQuery(e.target.value)}
+                                className="appt-input appt-tyre-search"
+                                style={{ width: "100%", paddingRight: tyreSearchQuery ? 32 : undefined }}
+                              />
+                              {tyreSearchQuery && (
+                                <button
+                                  type="button"
+                                  onClick={() => setTyreSearchQuery("")}
+                                  style={{
+                                    position: "absolute",
+                                    right: 10,
+                                    top: "50%",
+                                    transform: "translateY(-50%)",
+                                    background: "none",
+                                    border: "none",
+                                    color: "var(--muted)",
+                                    cursor: "pointer",
+                                    padding: 4,
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                  }}
+                                  title="Zoekopdracht wissen"
+                                >
+                                  <XIcon size={14} />
+                                </button>
+                              )}
+                            </div>
+                            <div className="appt-condition-tabs">
+                              <button
+                                type="button"
+                                onClick={() => setTyreFilterCondition("ALL")}
+                                className={`appt-cond-tab ${tyreFilterCondition === "ALL" ? "appt-cond-tab--active" : ""}`}
+                              >
+                                Alle
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setTyreFilterCondition("NEW")}
+                                className={`appt-cond-tab ${tyreFilterCondition === "NEW" ? "appt-cond-tab--active" : ""}`}
+                              >
+                                Nieuw
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setTyreFilterCondition("USED")}
+                                className={`appt-cond-tab ${tyreFilterCondition === "USED" ? "appt-cond-tab--active" : ""}`}
+                              >
+                                Tweedehands
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Tyre cards list */}
+                          {loadingTyres ? (
+                            <div className="appt-tyres-loading">
+                              <span className="appt-spinner-dark" />
+                              <span>Bandencatalogus laden...</span>
+                            </div>
+                          ) : filteredTyres.length === 0 ? (
+                            <div className="appt-tyres-empty">
+                              <p>Geen banden gevonden met &quot;{tyreSearchQuery}&quot;.</p>
+                              <button
+                                type="button"
+                                onClick={() => { setTyreSearchQuery(""); setTyreFilterCondition("ALL"); }}
+                                className="appt-btn appt-btn--outline btn--sm mt-2"
+                              >
+                                Filters wissen
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="appt-tyres-scrollable-grid">
+                              {filteredTyres.map((t) => {
+                                const isChosen = selectedTyreId === t.id;
+                                const totalPrice = (t.price * shopTyreQuantity).toFixed(2);
+                                const imgUrl = t.images?.[0]?.url || (t.condition === "NEW" ? "/nieuw-banden.png" : "/tweedehands-banden.png");
+
+                                return (
+                                  <div
+                                    key={t.id}
+                                    onClick={() => setSelectedTyreId(t.id)}
+                                    className={`appt-tyre-item-card ${isChosen ? "appt-tyre-item-card--chosen" : ""}`}
+                                  >
+                                    <div className="appt-tyre-thumb">
+                                      <Image
+                                        src={imgUrl}
+                                        alt={`${t.brand} ${t.model}`}
+                                        width={56}
+                                        height={56}
+                                        className="object-contain"
+                                        unoptimized
+                                      />
+                                    </div>
+                                    <div className="appt-tyre-info">
+                                      <div className="appt-tyre-brand-line">
+                                        <span className="appt-tyre-brand font-bold">{t.brand}</span>
+                                        <span className="appt-tyre-model">{t.model}</span>
+                                        <span className={`appt-badge-cond ${t.condition === "NEW" ? "appt-badge-cond--new" : "appt-badge-cond--used"}`}>
+                                          {t.condition === "NEW" ? "Nieuw" : `Gebruikt${t.treadDepth ? ` • ${t.treadDepth}mm` : ""}`}
+                                        </span>
+                                      </div>
+                                      <div className="appt-tyre-size-line">
+                                        <span className="appt-tyre-size font-semibold text-primary">{t.size}</span>
+                                        <span className="appt-tyre-season text-xs text-muted" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                                          {t.season === "SUMMER" ? (
+                                            <>
+                                              <SunIcon size={12} />
+                                              <span>Zomer</span>
+                                            </>
+                                          ) : t.season === "WINTER" ? (
+                                            <>
+                                              <SnowflakeIcon size={12} />
+                                              <span>Winter</span>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <LeafIcon size={12} />
+                                              <span>All-season</span>
+                                            </>
+                                          )}
+                                        </span>
+                                        {t.stock > 0 ? (
+                                          <span className="appt-tyre-stock text-xs text-emerald-700 font-medium">● {deliveryInfo.inStockText}</span>
+                                        ) : (
+                                          <span className="appt-tyre-stock text-xs text-blue-700 font-medium">● Levertijd {deliveryInfo.min}–{deliveryInfo.max} {deliveryInfo.unit}</span>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <div className="appt-tyre-pricing">
+                                      <span className="appt-tyre-unit-price font-bold text-dark">€{t.price.toFixed(2)} <span className="text-xs font-normal text-muted">/st</span></span>
+                                      <span className="appt-tyre-total-price text-xs font-semibold text-primary">
+                                        {shopTyreQuantity}x = €{totalPrice}
+                                      </span>
+                                      <div className={`appt-tyre-check ${isChosen ? "appt-tyre-check--checked" : ""}`} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 3 }}>
+                                        {isChosen ? (
+                                          <>
+                                            <CheckIcon size={13} />
+                                            <span>Gekozen</span>
+                                          </>
+                                        ) : (
+                                          "Kiezen"
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Summary banner of chosen tyre */}
+                          {chosenShopTyre && (
+                            <div className="appt-tyre-selected-banner">
+                              <span className="text-xl" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
+                                <TyreIcon size={22} />
+                              </span>
+                              <div className="flex-grow">
+                                <span className="text-xs text-muted block">Geselecteerde aankoop bij montage:</span>
+                                <strong className="text-sm text-dark">
+                                  {shopTyreQuantity}x {chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size}) — €{(chosenShopTyre.price * shopTyreQuantity).toFixed(2)}
+                                </strong>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
+                  )}
 
-                    {/* Real-time feedback / RDW auto-fill info */}
-                    {vehiclePlate && (
-                      <div className="appt-plate-feedback">
-                        {plateResult.isValid ? (
-                          <span className="appt-plate-feedback--success">
-                            [{plateResult.country === "NL" ? "NL" : "BE"}] {plateResult.typeDesc}
+                  {/* ── CASE 2: REPAIR (Tyre selection NOT needed - just repair count) ── */}
+                  {serviceType === "REPAIR" && (
+                    <div className="appt-service-info-box">
+                      <div className="flex items-center gap-3 mb-2">
+                        <span className="text-2xl" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
+                          <WrenchIcon size={24} />
+                        </span>
+                        <div>
+                          <strong className="text-dark block font-bold text-sm">Bandenreparatie in onze werkplaats</strong>
+                          <span className="text-xs text-muted">
+                            Wij herstellen uw lekke band met een vakkundige prop of binnenband-vulcanisatie. U hoeft geen banden aan te kopen.
                           </span>
-                        ) : (
-                          <span className="appt-plate-feedback--hint">
-                            Formaat: <strong>1-ABC-123</strong> of <strong>ABC-123</strong>
-                          </span>
-                        )}
-
-                        {rdwLookupLoading && (
-                          <span className="appt-plate-rdw-loading">
-                            <span className="appt-spinner-dark" style={{ width: 12, height: 12 }} />
-                            <span>RDW voertuiggegevens ophalen...</span>
-                          </span>
-                        )}
-
-                        {rdwVehicleFound && (
-                          <div className="appt-plate-rdw-success" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                            <CarIcon size={16} /> <strong>Voertuig herkend (RDW):</strong> {rdwVehicleFound}
-                          </div>
-                        )}
+                        </div>
                       </div>
-                    )}
+                      <div className="appt-subgroup" style={{ marginTop: 12 }}>
+                        <label className="appt-subgroup-label">Aantal te herstellen banden:</label>
+                        <div className="appt-pill-group">
+                          <button
+                            type="button"
+                            onClick={() => setRepairTyreCount("1")}
+                            className={`appt-pill ${repairTyreCount === "1" ? "appt-pill--active" : ""}`}
+                          >
+                            1 lekke band (standaard)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRepairTyreCount("2")}
+                            className={`appt-pill ${repairTyreCount === "2" ? "appt-pill--active" : ""}`}
+                          >
+                            2 banden
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ── CASE 3: INSPECTION (No tyre selection needed) ── */}
+                  {serviceType === "INSPECTION" && (
+                    <div className="appt-service-info-box">
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
+                          <SearchIcon size={24} />
+                        </span>
+                        <div>
+                          <strong className="text-dark block font-bold text-sm">Inspectie & Wielenwissel</strong>
+                          <span className="text-xs text-muted">
+                            Onze monteurs controleren uw bandenspanning, profieldiepte, loopvlak en algemene slijtage. Er is geen bandenselectie nodig; wij werken aan uw huidige wielen.
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ── CASE 4: OTHER (No tyre selection needed) ── */}
+                  {serviceType === "OTHER" && (
+                    <div className="appt-service-info-box">
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
+                          <MessageSquareIcon size={24} />
+                        </span>
+                        <div>
+                          <strong className="text-dark block font-bold text-sm">Maatwerk of Specialistisch Advies</strong>
+                          <span className="text-xs text-muted">
+                            Geen bandenselectie nodig in deze stap. In stap 3 kunt u uw wensen, velgen of specifieke vragen vrij toelichten.
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {stepError && (
+                    <div className="appt-alert-error" role="alert" style={{ marginTop: 20 }}>
+                      {stepError}
+                    </div>
+                  )}
+
+                  <div className="appt-nav-actions">
+                    <div />
+                    <button
+                      type="button"
+                      onClick={() => goToStep(2)}
+                      className="appt-btn appt-btn--primary appt-btn--lg"
+                    >
+                      Volgende stap: Datum & Tijd →
+                    </button>
                   </div>
-                </div>
-
-                <div className="appt-field-row">
-                  <div className="appt-field-col">
-                    <label className="appt-field-label">
-                      Bandenmaat {serviceType === "FITTING" && tyreSource === "shop" && chosenShopTyre ? "(reeds geselecteerd)" : "(optioneel)"}
-                    </label>
-                    <input
-                      type="text"
-                      className="appt-input"
-                      placeholder="bijv. 205/55 R16 91V"
-                      value={tyreSize}
-                      onChange={(e) => setTyreSize(e.target.value)}
-                    />
-                    <span className="appt-field-hint">
-                      U vindt dit op de flank van uw huidige band (bv. 205/55 R16).
-                    </span>
-                  </div>
-                </div>
-
-                <div className="appt-field-col">
-                  <label className="appt-field-label">Opmerkingen of specifieke instructies (optioneel)</label>
-                  <textarea
-                    rows={3}
-                    className="appt-textarea"
-                    placeholder="bijv. 'Banden liggen al achterin de kofferbak', 'Controleer ook de wielbouten', 'Trilling bij 120 km/u'..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              {stepError && (
-                <div className="appt-alert-error" role="alert" style={{ marginTop: 20 }}>
-                  {stepError}
                 </div>
               )}
 
-              <div className="appt-nav-actions">
-                <button
-                  type="button"
-                  onClick={() => goToStep(2)}
-                  className="appt-btn appt-btn--outline"
-                >
-                  ← Vorige stap
-                </button>
-                <button
-                  type="button"
-                  onClick={() => goToStep(4)}
-                  className="appt-btn appt-btn--primary appt-btn--lg"
-                >
-                  Volgende stap: Overzicht & Contact →
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ─────────────────────────────────────────────────────────────────
-              STEP 4: CONTACT & REVIEW
+              {/* ─────────────────────────────────────────────────────────────────
+              STEP 2: DATE & TIME (SMART AVAILABILITY)
               ───────────────────────────────────────────────────────────────── */}
-          {currentStep === 4 && (
-            <div className="appt-step-card animate-step">
-              <div className="appt-step-heading">
-                <span className="appt-step-badge">Stap 4 van 4</span>
-                <h2 className="appt-step-title">Overzicht & Contactgegevens</h2>
-                <p className="appt-step-desc">
-                  Controleer uw afspraak en vul uw contactgegevens in om de reservatie te voltooien.
-                </p>
-              </div>
-
-              {/* Review Card */}
-              <div className="appt-review-card">
-                <div className="appt-review-header">
-                  <span className="appt-review-title" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                    <ClipboardListIcon size={18} /> Samenvatting van uw afspraak
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => goToStep(1)}
-                    className="appt-edit-btn"
-                  >
-                    Wijzigen
-                  </button>
-                </div>
-                <div className="appt-review-grid">
-                  <div className="appt-review-item">
-                    <span className="appt-review-lbl">Dienst:</span>
-                    <span className="appt-review-val font-semibold">
-                      {selectedServiceObj?.icon} {selectedServiceObj?.label}
-                    </span>
+              {currentStep === 2 && (
+                <div className="appt-step-card animate-step">
+                  <div className="appt-step-heading">
+                    <span className="appt-step-badge">Stap 2 van 4</span>
+                    <h2 className="appt-step-title">Kies een datum en tijdstip</h2>
+                    <p className="appt-step-desc">
+                      Beschikbare tijdsloten worden automatisch in real-time gecontroleerd.
+                    </p>
                   </div>
 
-                  {/* Smart tyre details row in review */}
-                  <div className="appt-review-item">
-                    <span className="appt-review-lbl">Banden:</span>
-                    <span className="appt-review-val">
-                      {serviceType === "FITTING" ? (
-                        tyreSource === "shop" && chosenShopTyre ? (
-                          <span className="font-semibold text-primary">
-                            Aankoop: {shopTyreQuantity}x {chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size}) - €{(chosenShopTyre.price * shopTyreQuantity).toFixed(2)}
-                          </span>
-                        ) : (
-                          <span>Eigen banden ({tyreCount === "other" ? "Anders" : `${tyreCount} banden`})</span>
-                        )
-                      ) : serviceType === "REPAIR" ? (
-                        <span>Reparatie ({repairTyreCount} {repairTyreCount === "1" ? "band" : "banden"})</span>
-                      ) : serviceType === "INSPECTION" ? (
-                        <span>Inspectie huidige wielen</span>
-                      ) : (
-                        <span>Adviesgesprek</span>
+                  <div className="appt-datetime-layout">
+                    {/* Date selection */}
+                    <div className="appt-date-section">
+                      <label className="appt-field-label">1. Kies een datum *</label>
+
+                      {/* ── Lead-time notice for out-of-stock tyres ─────── */}
+                      {serviceType === "FITTING" &&
+                        tyreSource === "shop" &&
+                        chosenShopTyre &&
+                        Number(chosenShopTyre.stock) <= 0 && (
+                          <div className="appt-leadtime-notice" role="status">
+                            <span className="appt-leadtime-icon" aria-hidden="true">
+                              <PackageIcon size={18} />
+                            </span>
+                            <div className="appt-leadtime-body">
+                              <strong>Levering via centrale voorraad ({deliveryInfo.min}–{deliveryInfo.max} {deliveryInfo.unit})</strong>
+                              <p>
+                                Voor <strong>{chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size})</strong> worden uw banden tijdig klaargezet via onze leverancier. Uw vroegst mogelijke montagedatum is{" "}
+                                <strong>
+                                  {new Date(minDateStr + "T12:00:00").toLocaleDateString("nl-BE", {
+                                    weekday: "long",
+                                    day: "numeric",
+                                    month: "long",
+                                  })}
+                                </strong>.
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                      {/* ── In-stock confirmation badge ─────────────────── */}
+                      {serviceType === "FITTING" &&
+                        tyreSource === "shop" &&
+                        chosenShopTyre &&
+                        Number(chosenShopTyre.stock) > 0 && (
+                          <div className="appt-instock-notice" role="status">
+                            <span aria-hidden="true">✓</span>
+                            <span>
+                              <strong>{chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size})</strong> is direct op voorraad in onze werkplaats — montage is al mogelijk vanaf <strong>morgen</strong>.
+                            </span>
+                          </div>
+                        )}
+
+                      {/* Quick date picks */}
+                      <div className="appt-quick-dates">
+                        {/* Dynamically compute quick-pick dates that respect minDateStr */}
+                        {(() => {
+                          const min = minDateStr ? new Date(minDateStr + "T12:00:00") : new Date();
+
+                          function nextOpen(base: Date, extraDays: number): string {
+                            const d = new Date(base);
+                            let added = 0;
+                            while (added < extraDays) {
+                              d.setDate(d.getDate() + 1);
+                              if (d.getDay() !== 0) added++;
+                            }
+                            if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+                            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                          }
+
+                          function labelFor(dateStr: string): string {
+                            const d = new Date(dateStr + "T12:00:00");
+                            return d.toLocaleDateString("nl-BE", { weekday: "short", day: "numeric", month: "short" });
+                          }
+
+                          const q1 = minDateStr; // earliest available
+                          const q2 = nextOpen(min, 1);
+                          const q3 = nextOpen(min, 2);
+
+                          return [
+                            { label: labelFor(q1), date: q1, hint: "Vroegste dag" },
+                            { label: labelFor(q2), date: q2, hint: "+1 dag" },
+                            { label: labelFor(q3), date: q3, hint: "+2 dagen" },
+                          ].map(({ label, date, hint }) => (
+                            <button
+                              key={date}
+                              type="button"
+                              onClick={() => setSelectedDate(date)}
+                              className={`appt-quick-date-btn ${selectedDate === date ? "appt-quick-date-btn--active" : ""}`}
+                              title={hint}
+                            >
+                              {label}
+                            </button>
+                          ));
+                        })()}
+                      </div>
+
+                      <input
+                        type="date"
+                        min={minDateStr}
+                        value={selectedDate}
+                        onChange={(e) => {
+                          if (e.target.value >= minDateStr) {
+                            setSelectedDate(e.target.value);
+                          }
+                        }}
+                        className="appt-input appt-date-input"
+                        required
+                      />
+
+                      {isClosedDay && (
+                        <div className="appt-sunday-warning">
+                          <AlertTriangleIcon size={16} />
+                          <span>Wij zijn op <strong>zondag gesloten</strong>. Gelieve een werkdag of zaterdag te selecteren.</span>
+                        </div>
                       )}
-                    </span>
+
+                      <div className="appt-opening-box">
+                        <strong><ClockIcon size={14} style={{ display: "inline-block", verticalAlign: "middle", marginRight: 6 }} />Openingsuren:</strong>
+                        <div>{siteSettings.opening_hours || "Maandag – Zaterdag: 09:00 – 18:00"}</div>
+                        <div>Zondag: Gesloten</div>
+                      </div>
+                    </div>
+
+                    {/* Time selection */}
+                    <div className="appt-time-section">
+                      <div className="appt-time-section-header">
+                        <label className="appt-field-label">
+                          2. Kies een tijdstip *
+                        </label>
+
+                        {/* Live availability indicator */}
+                        {!isClosedDay && (
+                          <span className="appt-avail-pill">
+                            {checkingAvailability ? (
+                              <span className="appt-avail-loading">Controleer sloten...</span>
+                            ) : totalAvailableSlots !== null ? (
+                              totalAvailableSlots > 0 ? (
+                                <span className="text-emerald-700 font-semibold" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                  <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#10b981", display: "inline-block" }} />
+                                  {totalAvailableSlots} slot{totalAvailableSlots === 1 ? "" : "en"} vrij
+                                </span>
+                              ) : (
+                                <span className="text-red-600 font-semibold" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                  <XCircleIcon size={14} /> Volzet op deze dag
+                                </span>
+                              )
+                            ) : null}
+                          </span>
+                        )}
+                      </div>
+
+                      {isClosedDay ? (
+                        <p className="appt-closed-msg">Kies eerst een openingsdag (maandag t.e.m. zaterdag).</p>
+                      ) : checkingAvailability && morningSlots.length === 0 ? (
+                        <div className="appt-slots-loading-box">
+                          <span className="appt-spinner-dark" />
+                          <span>Beschikbaarheid ophalen...</span>
+                        </div>
+                      ) : (
+                        <>
+                          {/* Morning slots */}
+                          <div className="appt-timeslot-group">
+                            <span className="appt-timeslot-group-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                              <SunriseIcon size={16} /> Ochtend
+                            </span>
+                            <div className="appt-slots-grid">
+                              {morningSlots.map((slot) => {
+                                const isSelected = selectedTime === slot.time;
+                                const isClickable = slot.available;
+                                return (
+                                  <button
+                                    key={slot.time}
+                                    type="button"
+                                    disabled={!isClickable}
+                                    onClick={() => isClickable && setSelectedTime(slot.time)}
+                                    title={slot.reason}
+                                    className={`appt-slot-btn ${isSelected ? "appt-slot-btn--selected" : ""
+                                      } ${slot.booked ? "appt-slot-btn--booked" : ""} ${slot.isPast ? "appt-slot-btn--past" : ""
+                                      }`}
+                                  >
+                                    <span className="appt-slot-time-text">{slot.time}</span>
+                                    {slot.booked && <span className="appt-slot-status-tag">Bezet</span>}
+                                    {slot.isPast && <span className="appt-slot-status-tag">Voorbij</span>}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* Afternoon slots */}
+                          <div className="appt-timeslot-group">
+                            <span className="appt-timeslot-group-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                              <SunIcon size={16} /> Namiddag
+                            </span>
+                            <div className="appt-slots-grid">
+                              {afternoonSlots.map((slot) => {
+                                const isSelected = selectedTime === slot.time;
+                                const isClickable = slot.available;
+                                return (
+                                  <button
+                                    key={slot.time}
+                                    type="button"
+                                    disabled={!isClickable}
+                                    onClick={() => isClickable && setSelectedTime(slot.time)}
+                                    title={slot.reason}
+                                    className={`appt-slot-btn ${isSelected ? "appt-slot-btn--selected" : ""
+                                      } ${slot.booked ? "appt-slot-btn--booked" : ""} ${slot.isPast ? "appt-slot-btn--past" : ""
+                                      }`}
+                                  >
+                                    <span className="appt-slot-time-text">{slot.time}</span>
+                                    {slot.booked && <span className="appt-slot-status-tag">Bezet</span>}
+                                    {slot.isPast && <span className="appt-slot-status-tag">Voorbij</span>}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="appt-review-item">
-                    <span className="appt-review-lbl">Datum & Uur:</span>
-                    <span className="appt-review-val font-semibold text-primary">
-                      {formatHumanDate(selectedDate)} om {selectedTime} uur
-                    </span>
-                  </div>
-
-                  <div className="appt-review-item">
-                    <span className="appt-review-lbl">Voertuig:</span>
-                    <span className="appt-review-val">
-                      {vehicleBrandModel || vehiclePlate
-                        ? `${vehicleBrandModel} ${vehiclePlate ? `(${vehiclePlate})` : ""}`
-                        : "Niet opgegeven"}
-                    </span>
-                  </div>
-
-                  {notes && (
-                    <div className="appt-review-item appt-review-item--full">
-                      <span className="appt-review-lbl">Opmerkingen:</span>
-                      <span className="appt-review-val">{notes}</span>
+                  {/* Selection summary pill */}
+                  {selectedDate && selectedTime && !isClosedDay && (
+                    <div className="appt-selection-callout">
+                      <span className="appt-selection-icon">
+                        <CalendarIcon size={18} />
+                      </span>
+                      <span>
+                        Uw keuze: <strong>{formatHumanDate(selectedDate)}</strong> om <strong>{selectedTime} uur</strong>
+                      </span>
                     </div>
                   )}
-                </div>
-              </div>
 
-              {/* Contact Form */}
-              <form onSubmit={handleFinalSubmit} className="appt-contact-form">
-                {!user ? (
+                  {stepError && (
+                    <div className="appt-alert-error" role="alert" style={{ marginTop: 20 }}>
+                      {stepError}
+                    </div>
+                  )}
+
+                  <div className="appt-nav-actions">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      className="appt-btn appt-btn--outline"
+                    >
+                      ← Vorige stap
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(3)}
+                      disabled={!selectedDate || !selectedTime || isClosedDay}
+                      className="appt-btn appt-btn--primary appt-btn--lg"
+                    >
+                      Volgende stap: Voertuig →
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ─────────────────────────────────────────────────────────────────
+              STEP 3: VEHICLE & DETAILS
+              ───────────────────────────────────────────────────────────────── */}
+              {currentStep === 3 && (
+                <div className="appt-step-card animate-step">
+                  <div className="appt-step-heading">
+                    <span className="appt-step-badge">Stap 3 van 4</span>
+                    <h2 className="appt-step-title">Voertuiggegevens & Wensen</h2>
+                    <p className="appt-step-desc">
+                      Help ons voor te bereiden door uw wagen of gewenste specificaties door te geven.
+                    </p>
+                  </div>
+
                   <div className="appt-fields-stack">
-                    <h3 className="appt-contact-subtitle">Uw contactgegevens</h3>
                     <div className="appt-field-row">
                       <div className="appt-field-col">
-                        <label className="appt-field-label">Volledige naam *</label>
+                        <label className="appt-field-label">Merk & Model wagen *</label>
                         <input
                           type="text"
                           className="appt-input"
-                          placeholder="bijv. Jan De Smet"
-                          value={guestName}
-                          onChange={(e) => setGuestName(e.target.value)}
-                          required
+                          placeholder="bijv. Volkswagen Golf 7, BMW 3 Serie, Renault Clio"
+                          value={vehicleBrandModel}
+                          onChange={(e) => setVehicleBrandModel(e.target.value)}
                         />
                       </div>
                       <div className="appt-field-col">
-                        <label className="appt-field-label">Telefoonnummer *</label>
+                        <label className="appt-field-label">
+                          Nummerplaat / Kenteken (optioneel)
+                        </label>
+                        <div className={`appt-plate-badge-wrap ${plateResult.isValid ? "appt-plate-badge-wrap--valid" : ""}`}>
+                          <div className={`appt-plate-euroband ${plateResult.country === "NL" ? "appt-plate-euroband--nl" : ""}`}>
+                            <span className="appt-plate-euro-stars">★★★★</span>
+                            <span className="appt-plate-country-code">{plateResult.country === "NL" ? "NL" : "B"}</span>
+                          </div>
+                          <input
+                            type="text"
+                            className="appt-plate-input"
+                            placeholder="1-ABC-123"
+                            value={vehiclePlate}
+                            onChange={handlePlateInputChange}
+                            maxLength={12}
+                            autoComplete="off"
+                            spellCheck="false"
+                          />
+                          {plateResult.isValid && (
+                            <div className="appt-plate-indicator">
+                              <span className="appt-plate-check-icon" title={plateResult.typeDesc}>
+                                <CheckIcon size={12} strokeWidth={2.5} />
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Real-time feedback / RDW auto-fill info */}
+                        {vehiclePlate && (
+                          <div className="appt-plate-feedback">
+                            {plateResult.isValid ? (
+                              <span className="appt-plate-feedback--success">
+                                [{plateResult.country === "NL" ? "NL" : "BE"}] {plateResult.typeDesc}
+                              </span>
+                            ) : (
+                              <span className="appt-plate-feedback--hint">
+                                Formaat: <strong>1-ABC-123</strong> of <strong>ABC-123</strong>
+                              </span>
+                            )}
+
+                            {rdwLookupLoading && (
+                              <span className="appt-plate-rdw-loading">
+                                <span className="appt-spinner-dark" style={{ width: 12, height: 12 }} />
+                                <span>RDW voertuiggegevens ophalen...</span>
+                              </span>
+                            )}
+
+                            {rdwVehicleFound && (
+                              <div className="appt-plate-rdw-success" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                <CarIcon size={16} /> <strong>Voertuig herkend (RDW):</strong> {rdwVehicleFound}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="appt-field-row">
+                      <div className="appt-field-col">
+                        <label className="appt-field-label">
+                          Bandenmaat {serviceType === "FITTING" && tyreSource === "shop" && chosenShopTyre ? "(reeds geselecteerd)" : "(optioneel)"}
+                        </label>
                         <input
-                          type="tel"
+                          type="text"
                           className="appt-input"
-                          placeholder="bijv. 0487 12 34 56"
-                          value={guestPhone}
-                          onChange={(e) => setGuestPhone(e.target.value)}
-                          required
+                          placeholder="bijv. 205/55 R16 91V"
+                          value={tyreSize}
+                          onChange={(e) => setTyreSize(e.target.value)}
                         />
+                        <span className="appt-field-hint">
+                          U vindt dit op de flank van uw huidige band (bv. 205/55 R16).
+                        </span>
                       </div>
                     </div>
 
                     <div className="appt-field-col">
-                      <label className="appt-field-label">E-mailadres *</label>
-                      <input
-                        type="email"
-                        className="appt-input"
-                        placeholder="bijv. jan.desmet@gmail.com"
-                        value={guestEmail}
-                        onChange={(e) => setGuestEmail(e.target.value)}
-                        required
+                      <label className="appt-field-label">Opmerkingen of specifieke instructies (optioneel)</label>
+                      <textarea
+                        rows={3}
+                        className="appt-textarea"
+                        placeholder="bijv. 'Banden liggen al achterin de kofferbak', 'Controleer ook de wielbouten', 'Trilling bij 120 km/u'..."
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
                       />
-                      <span className="appt-email-security-note" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                        <LockIcon size={14} /> <span><strong>Veiligheid:</strong> U ontvangt ter verificatie direct een eenmalige 6-cijferige bevestigingscode op dit adres.</span>
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="appt-logged-in-box">
-                    <div className="appt-logged-in-avatar">
-                      <CheckIcon size={16} />
-                    </div>
-                    <div>
-                      <div className="font-semibold text-dark">
-                        Bevestigen als {user.name} ({user.email})
-                      </div>
-                      <div className="text-muted text-sm">
-                        Uw contactgegevens zijn geverifieerd via uw account.
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Betaalmethode keuze (Hybrid Payment Model) */}
-                <div className="appt-payment-choice-card">
-                  <div className="appt-payment-choice-header">
-                    <div className="appt-payment-choice-icon">
-                      <BanknoteIcon size={22} />
-                    </div>
-                    <div>
-                      <h3 className="appt-payment-choice-title">Kies uw gewenste betaalmethode</h3>
-                      <p className="appt-payment-choice-desc">
-                        Betaal eenvoudig ter plaatse na de montage, of reken direct online af via Bancontact of iDEAL.
-                      </p>
                     </div>
                   </div>
 
-                  <div className="appt-payment-methods-grid">
-                    {/* Optie 1: Ter plaatse betalen */}
-                    <div
-                      className={`appt-payment-method-card ${paymentMethod === "on_site" ? "appt-payment-method-card--selected" : ""}`}
-                      onClick={() => setPaymentMethod("on_site")}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setPaymentMethod("on_site"); }}
+                  {stepError && (
+                    <div className="appt-alert-error" role="alert" style={{ marginTop: 20 }}>
+                      {stepError}
+                    </div>
+                  )}
+
+                  <div className="appt-nav-actions">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(2)}
+                      className="appt-btn appt-btn--outline"
                     >
-                      <div className="appt-payment-method-radio">
-                        <input
-                          type="radio"
-                          name="paymentMethod"
-                          value="on_site"
-                          checked={paymentMethod === "on_site"}
-                          onChange={() => setPaymentMethod("on_site")}
-                        />
-                      </div>
-                      <div className="appt-payment-method-content">
-                        <div className="appt-payment-method-header">
-                          <span className="appt-payment-method-badge appt-payment-method-badge--popular">
-                            Meest Gekozen
-                          </span>
-                          <span className="appt-payment-method-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                            <StoreIcon size={16} /> Betalen ter plaatse bij montage
-                          </span>
-                        </div>
-                        <p className="appt-payment-method-desc">
-                          Betaal pas na voltooide montage in onze werkplaats te Gent.
-                        </p>
-                        <span className="appt-payment-method-note" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                          <CheckIcon size={13} strokeWidth={2.5} /> Geen voorschot vereist · Bancontact, Payconiq of Cash
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Optie 2: Direct online betalen */}
-                    <div
-                      className={`appt-payment-method-card ${paymentMethod === "online" ? "appt-payment-method-card--selected" : ""}`}
-                      onClick={() => setPaymentMethod("online")}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setPaymentMethod("online"); }}
+                      ← Vorige stap
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(4)}
+                      className="appt-btn appt-btn--primary appt-btn--lg"
                     >
-                      <div className="appt-payment-method-radio">
-                        <input
-                          type="radio"
-                          name="paymentMethod"
-                          value="online"
-                          checked={paymentMethod === "online"}
-                          onChange={() => setPaymentMethod("online")}
-                        />
-                      </div>
-                      <div className="appt-payment-method-content">
-                        <div className="appt-payment-method-header">
-                          <span className="appt-payment-method-badge appt-payment-method-badge--fast">
-                            Direct Zorgeloos
-                          </span>
-                          <span className="appt-payment-method-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                            <CreditCardIcon size={16} /> Nu direct online afrekenen
-                          </span>
-                        </div>
-                        <p className="appt-payment-method-desc">
-                          Reken vooraf veilig af via Stripe. U rijdt na montage direct buiten zonder wachttijd.
-                        </p>
-                        <div className="appt-payment-icons-row">
-                          <span className="appt-pay-tag">Bancontact</span>
-                          <span className="appt-pay-tag">iDEAL</span>
-                          <span className="appt-pay-tag">Visa / Mastercard</span>
-                        </div>
-                      </div>
-                    </div>
+                      Volgende stap: Overzicht & Contact →
+                    </button>
                   </div>
-
-                  {/* Live prijsoverzicht box */}
-                  <div className="appt-payment-summary-box">
-                    {isBuyingShopTyres && chosenShopTyre && (
-                      <div className="appt-payment-summary-row">
-                        <span>
-                          {shopTyreQuantity}x {chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size})
-                        </span>
-                        <span className="font-semibold">€{tyreSubtotal.toFixed(2)}</span>
-                      </div>
-                    )}
-                    <div className="appt-payment-summary-row">
-                      <span>
-                        {serviceType === "FITTING"
-                          ? `Montage & balancering (${currentTyreQty} ${currentTyreQty === 1 ? "band" : "banden"} à €19.99)`
-                          : serviceType === "REPAIR"
-                          ? `Bandenreparatie (${currentTyreQty} ${currentTyreQty === 1 ? "band" : "banden"})`
-                          : "Service & Controle"}
-                      </span>
-                      <span className="font-semibold">€{montageSubtotal.toFixed(2)}</span>
-                    </div>
-                    <div className="appt-payment-summary-divider" />
-                    <div className="appt-payment-summary-total">
-                      <span>
-                        {paymentMethod === "online" ? "Totaalbedrag nu online te voldoen:" : "Totaalbedrag (te betalen bij montage):"}
-                      </span>
-                      <span className="appt-payment-total-price">€{grandTotal.toFixed(2)}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {stepError && (
-                  <div className="appt-alert-error" role="alert" style={{ marginTop: 20, marginBottom: 8 }}>
-                    {stepError}
-                  </div>
-                )}
-
-                <div className="appt-nav-actions" style={{ marginTop: 24 }}>
-                  <button
-                    type="button"
-                    onClick={() => goToStep(3)}
-                    className="appt-btn appt-btn--outline"
-                    disabled={loading}
-                  >
-                    ← Vorige stap
-                  </button>
-                  <button
-                    type="submit"
-                    className="appt-btn appt-btn--primary appt-btn--lg"
-                    disabled={loading}
-                  >
-                    {loading ? (
-                      <span className="appt-spinner" />
-                    ) : paymentMethod === "online" ? (
-                      `Nu Veilig Afrekenen (€${grandTotal.toFixed(2)}) →`
-                    ) : user ? (
-                      "Afspraak Bevestigen (Betalen bij montage) →"
-                    ) : (
-                      "Verstuur Verificatiecode →"
-                    )}
-                  </button>
-                </div>
-              </form>
-
-              {!user && (
-                <div className="appt-login-prompt">
-                  Heeft u al een account bij Gent Bandenservice?{" "}
-                  <Link href="/auth/signin?callbackUrl=/afspraak" className="appt-login-link">
-                    Meld u aan
-                  </Link>{" "}
-                  om verificatiecodes over te slaan.
                 </div>
               )}
-            </div>
-          )}
+
+              {/* ─────────────────────────────────────────────────────────────────
+              STEP 4: CONTACT & REVIEW
+              ───────────────────────────────────────────────────────────────── */}
+              {currentStep === 4 && (
+                <div className="appt-step-card animate-step">
+                  <div className="appt-step-heading">
+                    <span className="appt-step-badge">Stap 4 van 4</span>
+                    <h2 className="appt-step-title">Overzicht & Contactgegevens</h2>
+                    <p className="appt-step-desc">
+                      Controleer uw afspraak en vul uw contactgegevens in om de reservatie te voltooien.
+                    </p>
+                  </div>
+
+                  {/* Review Card */}
+                  <div className="appt-review-card">
+                    <div className="appt-review-header">
+                      <span className="appt-review-title" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                        <ClipboardListIcon size={18} /> Samenvatting van uw afspraak
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => goToStep(1)}
+                        className="appt-edit-btn"
+                      >
+                        Wijzigen
+                      </button>
+                    </div>
+                    <div className="appt-review-grid">
+                      <div className="appt-review-item">
+                        <span className="appt-review-lbl">Dienst:</span>
+                        <span className="appt-review-val font-semibold">
+                          {selectedServiceObj?.icon} {selectedServiceObj?.label}
+                        </span>
+                      </div>
+
+                      {/* Smart tyre details row in review */}
+                      <div className="appt-review-item">
+                        <span className="appt-review-lbl">Banden:</span>
+                        <span className="appt-review-val">
+                          {serviceType === "FITTING" ? (
+                            tyreSource === "shop" && chosenShopTyre ? (
+                              <span className="font-semibold text-primary">
+                                Aankoop: {shopTyreQuantity}x {chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size}) - €{(chosenShopTyre.price * shopTyreQuantity).toFixed(2)}
+                              </span>
+                            ) : (
+                              <span>Eigen banden ({tyreCount === "other" ? "Anders" : `${tyreCount} banden`})</span>
+                            )
+                          ) : serviceType === "REPAIR" ? (
+                            <span>Reparatie ({repairTyreCount} {repairTyreCount === "1" ? "band" : "banden"})</span>
+                          ) : serviceType === "INSPECTION" ? (
+                            <span>Inspectie huidige wielen</span>
+                          ) : (
+                            <span>Adviesgesprek</span>
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="appt-review-item">
+                        <span className="appt-review-lbl">Datum & Uur:</span>
+                        <span className="appt-review-val font-semibold text-primary">
+                          {formatHumanDate(selectedDate)} om {selectedTime} uur
+                        </span>
+                      </div>
+
+                      <div className="appt-review-item">
+                        <span className="appt-review-lbl">Voertuig:</span>
+                        <span className="appt-review-val">
+                          {vehicleBrandModel || vehiclePlate
+                            ? `${vehicleBrandModel} ${vehiclePlate ? `(${vehiclePlate})` : ""}`
+                            : "Niet opgegeven"}
+                        </span>
+                      </div>
+
+                      {notes && (
+                        <div className="appt-review-item appt-review-item--full">
+                          <span className="appt-review-lbl">Opmerkingen:</span>
+                          <span className="appt-review-val">{notes}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Contact Form */}
+                  <form onSubmit={handleFinalSubmit} className="appt-contact-form">
+                    {!user ? (
+                      <div className="appt-fields-stack">
+                        <h3 className="appt-contact-subtitle">Uw contactgegevens</h3>
+                        <div className="appt-field-row">
+                          <div className="appt-field-col">
+                            <label className="appt-field-label">Volledige naam *</label>
+                            <input
+                              type="text"
+                              className="appt-input"
+                              placeholder="bijv. Jan De Smet"
+                              value={guestName}
+                              onChange={(e) => setGuestName(e.target.value)}
+                              required
+                            />
+                          </div>
+                          <div className="appt-field-col">
+                            <label className="appt-field-label">Telefoonnummer *</label>
+                            <input
+                              type="tel"
+                              className="appt-input"
+                              placeholder="bijv. 0487 12 34 56"
+                              value={guestPhone}
+                              onChange={(e) => setGuestPhone(e.target.value)}
+                              required
+                            />
+                          </div>
+                        </div>
+
+                        <div className="appt-field-col">
+                          <label className="appt-field-label">E-mailadres *</label>
+                          <input
+                            type="email"
+                            className="appt-input"
+                            placeholder="bijv. jan.desmet@gmail.com"
+                            value={guestEmail}
+                            onChange={(e) => setGuestEmail(e.target.value)}
+                            required
+                          />
+                          <span className="appt-email-security-note" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            <LockIcon size={14} /> <span><strong>Veiligheid:</strong> U ontvangt ter verificatie direct een eenmalige 6-cijferige bevestigingscode op dit adres.</span>
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="appt-logged-in-box">
+                        <div className="appt-logged-in-avatar">
+                          <CheckIcon size={16} />
+                        </div>
+                        <div>
+                          <div className="font-semibold text-dark">
+                            Bevestigen als {user.name} ({user.email})
+                          </div>
+                          <div className="text-muted text-sm">
+                            Uw contactgegevens zijn geverifieerd via uw account.
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Betaalmethode keuze (Hybrid Payment Model) */}
+                    <div className="appt-payment-choice-card">
+                      <div className="appt-payment-choice-header">
+                        <div className="appt-payment-choice-icon">
+                          <BanknoteIcon size={22} />
+                        </div>
+                        <div>
+                          <h3 className="appt-payment-choice-title">Kies uw gewenste betaalmethode</h3>
+                          <p className="appt-payment-choice-desc">
+                            Betaal eenvoudig ter plaatse na de montage, of reken direct online af via Bancontact of iDEAL.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="appt-payment-methods-grid">
+                        {/* Optie 1: Ter plaatse betalen */}
+                        <div
+                          className={`appt-payment-method-card ${paymentMethod === "on_site" ? "appt-payment-method-card--selected" : ""}`}
+                          onClick={() => setPaymentMethod("on_site")}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setPaymentMethod("on_site"); }}
+                        >
+                          <div className="appt-payment-method-radio">
+                            <input
+                              type="radio"
+                              name="paymentMethod"
+                              value="on_site"
+                              checked={paymentMethod === "on_site"}
+                              onChange={() => setPaymentMethod("on_site")}
+                            />
+                          </div>
+                          <div className="appt-payment-method-content">
+                            <div className="appt-payment-method-header">
+                              <span className="appt-payment-method-badge appt-payment-method-badge--popular">
+                                Meest Gekozen
+                              </span>
+                              <span className="appt-payment-method-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                <StoreIcon size={16} /> Betalen ter plaatse bij montage
+                              </span>
+                            </div>
+                            <p className="appt-payment-method-desc">
+                              Betaal pas na voltooide montage in onze werkplaats te Gent.
+                            </p>
+                            <span className="appt-payment-method-note" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                              <CheckIcon size={13} strokeWidth={2.5} /> Geen voorschot vereist · Bancontact, Payconiq of Cash
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Optie 2: Direct online betalen */}
+                        <div
+                          className={`appt-payment-method-card ${paymentMethod === "online" ? "appt-payment-method-card--selected" : ""}`}
+                          onClick={() => setPaymentMethod("online")}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setPaymentMethod("online"); }}
+                        >
+                          <div className="appt-payment-method-radio">
+                            <input
+                              type="radio"
+                              name="paymentMethod"
+                              value="online"
+                              checked={paymentMethod === "online"}
+                              onChange={() => setPaymentMethod("online")}
+                            />
+                          </div>
+                          <div className="appt-payment-method-content">
+                            <div className="appt-payment-method-header">
+                              <span className="appt-payment-method-badge appt-payment-method-badge--fast">
+                                Direct Zorgeloos
+                              </span>
+                              <span className="appt-payment-method-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                <CreditCardIcon size={16} /> Nu direct online afrekenen
+                              </span>
+                            </div>
+                            <p className="appt-payment-method-desc">
+                              Reken vooraf veilig af via Stripe. U rijdt na montage direct buiten zonder wachttijd.
+                            </p>
+                            <div className="appt-payment-icons-row">
+                              <span className="appt-pay-tag">Bancontact</span>
+                              <span className="appt-pay-tag">iDEAL</span>
+                              <span className="appt-pay-tag">Visa / Mastercard</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Live prijsoverzicht box */}
+                      <div className="appt-payment-summary-box">
+                        {isBuyingShopTyres && chosenShopTyre && (
+                          <div className="appt-payment-summary-row">
+                            <div>
+                              <span>
+                                {shopTyreQuantity}x {chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size})
+                              </span>
+                              {montageDiscountInfo.appliedToTyres && (
+                                <div style={{ fontSize: "0.75rem", color: "#10b981", fontWeight: 700, marginTop: 2 }}>
+                                  🏷️ -{montageDiscountInfo.percent}% bandenkorting (≥ {montageDiscountInfo.minTyres} banden)
+                                </div>
+                              )}
+                            </div>
+                            <span className="font-semibold" style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+                              {montageDiscountInfo.appliedToTyres && (
+                                <span style={{ fontSize: "0.82rem", textDecoration: "line-through", opacity: 0.55 }}>
+                                  €{tyreOriginalSubtotal.toFixed(2)}
+                                </span>
+                              )}
+                              <span>€{tyreSubtotal.toFixed(2)}</span>
+                            </span>
+                          </div>
+                        )}
+                        <div className="appt-payment-summary-row">
+                          <div>
+                            <span>
+                              {serviceType === "FITTING"
+                                ? `Montage & balancering (${currentTyreQty} ${currentTyreQty === 1 ? "band" : "banden"} à €${montageUnit.toFixed(2)})`
+                                : serviceType === "REPAIR"
+                                  ? `Bandenreparatie (${currentTyreQty} ${currentTyreQty === 1 ? "band" : "banden"})`
+                                  : "Service & Controle"}
+                            </span>
+                            {montageDiscountInfo.appliedToMontage && (
+                              <div style={{ fontSize: "0.75rem", color: "#10b981", fontWeight: 700, marginTop: 2 }}>
+                                🏷️ -{montageDiscountInfo.percent}% korting toegepast (≥ {montageDiscountInfo.minTyres} banden)
+                              </div>
+                            )}
+                          </div>
+                          <span className="font-semibold" style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+                            {montageDiscountInfo.appliedToMontage && (
+                              <span style={{ fontSize: "0.82rem", textDecoration: "line-through", opacity: 0.55 }}>
+                                €{montageOriginalSubtotal.toFixed(2)}
+                              </span>
+                            )}
+                            <span>€{montageSubtotal.toFixed(2)}</span>
+                          </span>
+                        </div>
+                        <div className="appt-payment-summary-divider" />
+                        <div className="appt-payment-summary-total">
+                          <span>
+                            {paymentMethod === "online" ? "Totaalbedrag nu online te voldoen:" : "Totaalbedrag (te betalen bij montage):"}
+                          </span>
+                          <span className="appt-payment-total-price">€{grandTotal.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {stepError && (
+                      <div className="appt-alert-error" role="alert" style={{ marginTop: 20, marginBottom: 8 }}>
+                        {stepError}
+                      </div>
+                    )}
+
+                    <div className="appt-nav-actions" style={{ marginTop: 24 }}>
+                      <button
+                        type="button"
+                        onClick={() => goToStep(3)}
+                        className="appt-btn appt-btn--outline"
+                        disabled={loading}
+                      >
+                        ← Vorige stap
+                      </button>
+                      <button
+                        type="submit"
+                        className="appt-btn appt-btn--primary appt-btn--lg"
+                        disabled={loading}
+                      >
+                        {loading ? (
+                          <span className="appt-spinner" />
+                        ) : paymentMethod === "online" ? (
+                          `Nu Veilig Afrekenen (€${grandTotal.toFixed(2)}) →`
+                        ) : user ? (
+                          "Afspraak Bevestigen (Betalen bij montage) →"
+                        ) : (
+                          "Verstuur Verificatiecode →"
+                        )}
+                      </button>
+                    </div>
+                  </form>
+
+                  {!user && (
+                    <div className="appt-login-prompt">
+                      Heeft u al een account bij Gent Bandenservice?{" "}
+                      <Link href="/auth/signin?callbackUrl=/afspraak" className="appt-login-link">
+                        Meld u aan
+                      </Link>{" "}
+                      om verificatiecodes over te slaan.
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>
