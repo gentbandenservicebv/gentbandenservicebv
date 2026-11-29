@@ -5,6 +5,8 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "@/lib/auth-client";
 import { getCart, getFavorites, subscribeToCart, subscribeToFavorites } from "@/lib/store";
+import { getMontageDiscountInfo } from "@/lib/montage";
+import { SiteSettings } from "@/lib/settings-types";
 import "./Header.css";
 
 const navLinks = [
@@ -27,12 +29,10 @@ function HeaderInner() {
   const [cartCount, setCartCount] = useState(0);
   const [favCount, setFavCount] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const announcementRef = useRef<HTMLDivElement>(null);
 
   // Announcement banner from admin settings
-  const [siteSettings, setSiteSettings] = useState<{
-    shop_banner_enabled?: string;
-    shop_message?: string;
-  }>({});
+  const [siteSettings, setSiteSettings] = useState<Partial<SiteSettings>>({});
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
   useEffect(() => {
@@ -116,6 +116,44 @@ function HeaderInner() {
     });
   }
 
+  const discountInfo = getMontageDiscountInfo(99, siteSettings);
+  const showDiscountBanner = discountInfo.enabled && discountInfo.percent > 0 && discountInfo.syncBanner;
+  const showAnnouncement =
+    !pathname?.startsWith("/admin") &&
+    (siteSettings.shop_banner_enabled === "true" || showDiscountBanner) &&
+    !bannerDismissed;
+  const announcementText =
+    showDiscountBanner && !siteSettings.shop_message
+      ? discountInfo.bannerText
+      : showDiscountBanner
+      ? siteSettings.shop_message || discountInfo.bannerText
+      : siteSettings.shop_message || "Welkom bij Gent Bandenservice BV • Snelle service & vakkundige montage";
+
+  // Keep --banner-height CSS variable synced with the actual announcement bar height
+  // so <main> shifts down and breadcrumbs/content never sit under the fixed header.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!showAnnouncement || !announcementRef.current) {
+      root.style.setProperty("--banner-height", "0px");
+      return;
+    }
+
+    const updateHeight = () => {
+      const el = announcementRef.current;
+      const h = el ? Math.ceil(el.getBoundingClientRect().height) : 0;
+      root.style.setProperty("--banner-height", `${h}px`);
+    };
+
+    updateHeight();
+    const ro = new ResizeObserver(updateHeight);
+    ro.observe(announcementRef.current);
+
+    return () => {
+      ro.disconnect();
+      root.style.setProperty("--banner-height", "0px");
+    };
+  }, [showAnnouncement, announcementText]);
+
   // Hide the public header on admin pages
   if (pathname?.startsWith("/admin")) {
     return null;
@@ -135,15 +173,15 @@ function HeaderInner() {
   return (
     <>
       <header className={`header${scrolled ? " header--scrolled" : ""}`}>
-        {siteSettings.shop_banner_enabled === "true" && !bannerDismissed && (
-          <div className="header__announcement">
+        {showAnnouncement && (
+          <div className="header__announcement" ref={announcementRef}>
             <span className="header__announcement-text">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <circle cx="12" cy="12" r="10" />
                 <line x1="12" y1="8" x2="12" y2="12" />
                 <line x1="12" y1="16" x2="12.01" y2="16" />
               </svg>
-              <span>{siteSettings.shop_message || "Welkom bij Gent Bandenservice BV • Snelle service & vakkundige montage"}</span>
+              <span>{announcementText}</span>
             </span>
             <button
               type="button"

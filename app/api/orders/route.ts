@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { getSiteSettings } from "@/lib/settings";
-import { calculateCartMontage } from "@/lib/montage";
+import { calculateCartMontage, applyTyreDiscount, getEligibleTyreCount } from "@/lib/montage";
 
 // POST /api/orders - manual order creation (admin only; customer orders go through Stripe /api/checkout)
 export async function POST(req: NextRequest) {
@@ -79,10 +79,25 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const tyresTotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const siteSettings = await getSiteSettings();
+  const eligibleCount = getEligibleTyreCount(
+    orderItems.map((oi) => ({
+      quantity: oi.quantity,
+      condition: tyresMap.get(oi.tyreId)?.condition ?? null,
+    })),
+    siteSettings
+  );
+  const tyresTotal = orderItems.reduce(
+    (sum, item) => sum + applyTyreDiscount(item.price, eligibleCount, siteSettings, tyresMap.get(item.tyreId)?.condition) * item.quantity,
+    0
+  );
+
+  // Apply tyre discount to persisted order item prices too
+  for (const oi of orderItems) {
+    oi.price = applyTyreDiscount(oi.price, eligibleCount, siteSettings, tyresMap.get(oi.tyreId)?.condition);
+  }
 
   // Dynamic montage total per tyre size from admin settings
-  const siteSettings = await getSiteSettings();
   const montageResult = isMontage
     ? calculateCartMontage(
         orderItems.map((oi) => {
@@ -92,6 +107,7 @@ export async function POST(req: NextRequest) {
             size: tyre?.size ?? null,
             diameter: tyre?.diameter ?? null,
             runflat: tyre?.runflat ?? false,
+            condition: tyre?.condition ?? null,
             quantity: oi.quantity,
           };
         }),

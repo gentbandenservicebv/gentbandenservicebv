@@ -12,6 +12,7 @@ import AdminAnalyticsView from "./AdminAnalyticsView";
 import AdminSettingsView from "./AdminSettingsView";
 import AdminCollectionsView from "./AdminCollectionsView";
 import AdminReviewsView from "./AdminReviewsView";
+import RichTextEditor from "@/app/components/RichTextEditor";
 import "./admin.css";
 import { WARRANTY_PRESETS, parseWarrantyFromNotes } from "@/lib/warranty";
 
@@ -3167,12 +3168,10 @@ export default function AdminPage() {
 
                       <div className="admin-field admin-field--full">
                         <label className="admin-label">Beschrijving</label>
-                        <textarea
-                          className="admin-textarea"
-                          rows={3}
-                          placeholder="Optionele beschrijving of bijzonderheden..."
+                        <RichTextEditor
                           value={form.description}
-                          onChange={(e) => setForm({ ...form, description: e.target.value })}
+                          onChange={(html) => setForm((prev) => ({ ...prev, description: html }))}
+                          placeholder="Optionele beschrijving of bijzonderheden..."
                         />
                       </div>
 

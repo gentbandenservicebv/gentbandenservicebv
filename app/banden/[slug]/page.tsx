@@ -11,6 +11,8 @@ import {
   subscribeToFavorites,
 } from "@/lib/store";
 import { getSpecTooltip } from "@/lib/tyre-specs";
+import { toDisplayHtml } from "@/lib/html-utils";
+import RichTextViewer from "@/app/components/RichTextViewer";
 import { SummerIcon, WinterIcon, AllSeasonIcon, SeasonIcon } from "@/app/components/SeasonIcons";
 import "../banden.css";
 
@@ -564,7 +566,7 @@ function TyreDetailContent() {
   const [notFound, setNotFound] = useState(false);
   const [activeImg, setActiveImg] = useState(0);
   const [descExpanded, setDescExpanded] = useState(false);
-  const descRef = useRef<HTMLParagraphElement>(null);
+  const descRef = useRef<HTMLDivElement>(null);
   const [descOverflows, setDescOverflows] = useState(false);
 
   // Mobile sticky bottom CTA when in-page CTA box scrolls out of view
@@ -680,7 +682,11 @@ function TyreDetailContent() {
   useEffect(() => {
     const el = descRef.current;
     if (!el) return;
-    setDescOverflows(el.scrollHeight > el.clientHeight + 2);
+    const check = () => setDescOverflows(el.scrollHeight > el.clientHeight + 2);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [tyre]);
 
   // Show mobile sticky bottom bar when in-page CTA scrolls out of view
@@ -1083,14 +1089,16 @@ function TyreDetailContent() {
 
             {tyre.description && (() => {
               const cleanDesc = tyre.description!.replace(/\s*\[SPECS:[^\]]*\]\s*$/, "").trim();
+              const htmlDesc = toDisplayHtml(cleanDesc);
+              if (!htmlDesc) return null;
               return (
                 <div className="pd-desc-wrap">
-                  <p
+                  <div
                     ref={descRef}
                     className={`pd-info__desc ${descExpanded ? "pd-info__desc--expanded" : "pd-info__desc--clamped"}`}
                   >
-                    {cleanDesc}
-                  </p>
+                    <RichTextViewer content={htmlDesc} />
+                  </div>
                   {(descOverflows || descExpanded) && (
                     <button
                       type="button"

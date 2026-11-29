@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { getSiteSettings } from "@/lib/settings";
-import { getMontagePriceForTyre } from "@/lib/montage";
+import { getMontagePriceForTyre, applyMontageDiscount, applyTyreDiscount, getMontageDiscountInfo, getEligibleTyreCount, isTyreConditionEligible } from "@/lib/montage";
 
 export async function POST(req: NextRequest) {
   try {
@@ -88,71 +88,87 @@ export async function POST(req: NextRequest) {
       quantity: number;
     }> = [];
 
-    let totalTyreCount = 0;
+    const totalTyreCount = itemsToProcess.reduce((sum, it) => sum + it.quantity, 0);
     const fulfillmentItems: Array<{ tyreId: string; quantity: number; price: number }> = [];
 
-    // Load site settings once (needed for montage pricing + shipping)
+    // Load site settings once (needed for tyre/montage pricing + shipping)
     const siteSettings = await getSiteSettings();
+    const eligibleCount = getEligibleTyreCount(
+      itemsToProcess.map((it) => ({
+        quantity: it.quantity,
+        condition: tyresMap.get(it.tyreId)?.condition ?? null,
+      })),
+      siteSettings
+    );
+    const discountInfo = getMontageDiscountInfo(eligibleCount, siteSettings);
 
     for (const item of itemsToProcess) {
       const tyre = tyresMap.get(item.tyreId)!;
-      totalTyreCount += item.quantity;
+      const itemEligible = isTyreConditionEligible(tyre.condition, discountInfo.condition);
+      const finalTyrePrice = applyTyreDiscount(tyre.price, eligibleCount, siteSettings, tyre.condition);
+      const tyreDiscountApplied = discountInfo.appliedToTyres && itemEligible;
       fulfillmentItems.push({
         tyreId: tyre.id,
         quantity: item.quantity,
-        price: tyre.price,
+        price: finalTyrePrice,
       });
 
       lineItems.push({
         price_data: {
           currency: "eur",
           product_data: {
-            name: `${tyre.brand} ${tyre.model} – ${tyre.size}`,
+            name: `${tyre.brand} ${tyre.model} – ${tyre.size}${tyreDiscountApplied ? ` · -${discountInfo.percent}% korting` : ""}`,
             description: [
               tyre.condition === "NEW" ? "Nieuw" : "2de hands",
               tyre.season === "SUMMER" ? "Zomerbanden" : tyre.season === "WINTER" ? "Winterbanden" : "All-season banden",
               tyre.dotYear ? `DOT ${tyre.dotYear}` : null,
+              tyreDiscountApplied ? `Inclusief ${discountInfo.percent}% korting` : null,
             ].filter(Boolean).join(" · "),
           },
-          unit_amount: Math.round(tyre.price * 100),
+          unit_amount: Math.round(finalTyrePrice * 100),
         },
         quantity: item.quantity,
       });
     }
 
-    // Add montage & balancing — dynamic per-tyre price based on rim diameter from settings
+    // Add montage & balancing — dynamic per-tyre price based on rim diameter + quantity discount from settings
     if (withMontage) {
       // Group by per-tyre montage price to allow different line items if sizes differ
-      const montageByPrice: Map<number, { count: number; label: string }> = new Map();
+      const montageByPrice: Map<number, { count: number; label: string; discounted: boolean }> = new Map();
 
       for (const item of itemsToProcess) {
         const tyre = tyresMap.get(item.tyreId)!;
-        const unitPriceCents = Math.round(
-          getMontagePriceForTyre(
-            { size: tyre.size, diameter: tyre.diameter ?? null, runflat: tyre.runflat },
-            siteSettings
-          ) * 100
+        const baseUnitPrice = getMontagePriceForTyre(
+          { size: tyre.size, diameter: tyre.diameter ?? null, runflat: tyre.runflat },
+          siteSettings
         );
+        const finalUnitPrice = applyMontageDiscount(baseUnitPrice, eligibleCount, siteSettings, tyre.condition);
+        const montageDiscountApplied = discountInfo.appliedToMontage && isTyreConditionEligible(tyre.condition, discountInfo.condition);
+        const unitPriceCents = Math.round(finalUnitPrice * 100);
 
         const existing = montageByPrice.get(unitPriceCents);
         if (existing) {
           existing.count += item.quantity;
         } else {
           const inchLabel = tyre.diameter ? `${tyre.diameter}"` : tyre.size || "";
+          const discountLabel = montageDiscountApplied ? ` · -${discountInfo.percent}% korting` : "";
           montageByPrice.set(unitPriceCents, {
             count: item.quantity,
-            label: `Montage & Balancering${inchLabel ? ` (${inchLabel})` : ""}`,
+            label: `Montage & Balancering${inchLabel ? ` (${inchLabel})` : ""}${discountLabel}`,
+            discounted: montageDiscountApplied,
           });
         }
       }
 
-      for (const [unitAmountCents, { count, label }] of montageByPrice.entries()) {
+      for (const [unitAmountCents, { count, label, discounted }] of montageByPrice.entries()) {
         lineItems.push({
           price_data: {
             currency: "eur",
             product_data: {
               name: label,
-              description: `Vakkundige montage en balancering ter plaatse in onze werkplaats (Dendermondsesteenweg 428, 9040 Gent)`,
+              description: discounted
+                ? `Vakkundige montage en balancering in onze werkplaats (Dendermondsesteenweg 428, 9040 Gent) — inclusief ${discountInfo.percent}% korting vanaf ${discountInfo.minTyres} banden`
+                : `Vakkundige montage en balancering ter plaatse in onze werkplaats (Dendermondsesteenweg 428, 9040 Gent)`,
             },
             unit_amount: unitAmountCents,
           },

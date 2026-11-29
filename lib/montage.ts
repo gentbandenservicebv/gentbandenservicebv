@@ -9,11 +9,28 @@ export interface TyreMontageInfo {
   model?: string;
 }
 
+export type DiscountTarget = "MONTAGE" | "TYRES" | "BOTH";
+export type DiscountCondition = "ALL" | "NEW" | "USED";
+
+export interface MontageDiscountInfo {
+  enabled: boolean;
+  percent: number;
+  minTyres: number;
+  target: DiscountTarget;
+  condition: DiscountCondition;
+  applied: boolean;
+  appliedToMontage: boolean;
+  appliedToTyres: boolean;
+  syncBanner: boolean;
+  bannerText: string;
+}
+
 export interface MontageBreakdownItem {
   tyreId?: string;
   label: string;
   size: string;
   diameter: number | null;
+  originalUnitPrice: number;
   unitPrice: number;
   quantity: number;
   subtotal: number;
@@ -22,6 +39,9 @@ export interface MontageBreakdownItem {
 
 export interface CartMontageResult {
   total: number;
+  originalTotal: number;
+  discountAmount: number;
+  discount: MontageDiscountInfo;
   totalTyres: number;
   breakdown: MontageBreakdownItem[];
   summaryText: string;
@@ -64,7 +84,132 @@ export function extractTyreDiameter(sizeStr?: string | null, diameterField?: num
 }
 
 /**
- * Calculates the montage price per tire based on its size / diameter and site settings.
+ * Checks whether a specific tyre condition ("NEW" | "USED" | null) matches the configured discount condition.
+ */
+export function isTyreConditionEligible(
+  tyreCondition?: string | null,
+  discountCondition: DiscountCondition = "ALL"
+): boolean {
+  if (discountCondition === "ALL") return true;
+  if (!tyreCondition) return false;
+  return tyreCondition.toUpperCase() === discountCondition;
+}
+
+/**
+ * Counts how many tyres in a list are eligible for the configured discount condition.
+ */
+export function getEligibleTyreCount(
+  items: Array<{ quantity: number; condition?: string | null }>,
+  settings?: Partial<SiteSettings> | null
+): number {
+  const merged = { ...DEFAULT_SITE_SETTINGS, ...(settings || {}) };
+  const rawCond = (merged.montage_discount_condition || "ALL").toUpperCase();
+  const discountCondition: DiscountCondition =
+    rawCond === "NEW" || rawCond === "USED" ? (rawCond as DiscountCondition) : "ALL";
+  return items.reduce((sum, item) => {
+    const qty = Math.max(1, parseInt(String(item.quantity), 10) || 1);
+    return isTyreConditionEligible(item.condition, discountCondition) ? sum + qty : sum;
+  }, 0);
+}
+
+/**
+ * Builds the announcement banner text for an active discount.
+ */
+export function buildDiscountBannerText(
+  percent: number,
+  minTyres: number,
+  target: DiscountTarget = "MONTAGE",
+  condition: DiscountCondition = "ALL"
+): string {
+  const condPrefix =
+    condition === "NEW" ? "nieuwe " : condition === "USED" ? "tweedehands " : "";
+  const targetText =
+    target === "BOTH"
+      ? `${condPrefix}banden & montage`
+      : target === "TYRES"
+      ? `${condPrefix ? condPrefix : "alle "}banden`
+      : `montage & balanceren${condition === "NEW" ? " op nieuwe banden" : condition === "USED" ? " op tweedehands banden" : ""}`;
+
+  if (minTyres <= 1) {
+    return `🏷️ Actie: ${percent}% korting op ${targetText}!`;
+  }
+  return `🏷️ Actie: ${percent}% korting op ${targetText} bij aankoop vanaf ${minTyres} ${condPrefix}banden!`;
+}
+
+/**
+ * Evaluates whether a quantity discount is active and which parts (montage, tyres, or both) it applies to.
+ */
+export function getMontageDiscountInfo(
+  eligibleTyres: number,
+  settings?: Partial<SiteSettings> | null
+): MontageDiscountInfo {
+  const merged = { ...DEFAULT_SITE_SETTINGS, ...(settings || {}) };
+  const enabled = merged.montage_discount_enabled === "true";
+  const rawPercent = parseFloat(merged.montage_discount_percent);
+  const percent = !isNaN(rawPercent) ? Math.min(100, Math.max(0, rawPercent)) : 0;
+  const rawMin = parseInt(merged.montage_discount_min_tyres, 10);
+  const minTyres = !isNaN(rawMin) && rawMin >= 1 ? rawMin : 4;
+  const rawTarget = (merged.montage_discount_target || "MONTAGE").toUpperCase();
+  const target: DiscountTarget =
+    rawTarget === "TYRES" || rawTarget === "BOTH" ? (rawTarget as DiscountTarget) : "MONTAGE";
+  const rawCond = (merged.montage_discount_condition || "ALL").toUpperCase();
+  const condition: DiscountCondition =
+    rawCond === "NEW" || rawCond === "USED" ? (rawCond as DiscountCondition) : "ALL";
+  const syncBanner = merged.montage_discount_sync_banner !== "false";
+
+  const applied = enabled && percent > 0 && eligibleTyres >= minTyres;
+  const appliedToMontage = applied && (target === "MONTAGE" || target === "BOTH");
+  const appliedToTyres = applied && (target === "TYRES" || target === "BOTH");
+  const bannerText = buildDiscountBannerText(percent, minTyres, target, condition);
+
+  return {
+    enabled,
+    percent,
+    minTyres,
+    target,
+    condition,
+    applied,
+    appliedToMontage,
+    appliedToTyres,
+    syncBanner,
+    bannerText,
+  };
+}
+
+/**
+ * Applies the active discount to a unit montage price (only if target includes MONTAGE and itemCondition matches).
+ */
+export function applyMontageDiscount(
+  unitPrice: number,
+  eligibleTyres: number,
+  settings?: Partial<SiteSettings> | null,
+  itemCondition?: string | null
+): number {
+  const { appliedToMontage, percent, condition } = getMontageDiscountInfo(eligibleTyres, settings);
+  if (!appliedToMontage || (condition !== "ALL" && !isTyreConditionEligible(itemCondition, condition))) {
+    return Number(Math.max(0, unitPrice).toFixed(2));
+  }
+  return Number((Math.max(0, unitPrice) * (1 - percent / 100)).toFixed(2));
+}
+
+/**
+ * Applies the active discount to a unit tyre price (only if target includes TYRES and itemCondition matches).
+ */
+export function applyTyreDiscount(
+  unitPrice: number,
+  eligibleTyres: number,
+  settings?: Partial<SiteSettings> | null,
+  itemCondition?: string | null
+): number {
+  const { appliedToTyres, percent, condition } = getMontageDiscountInfo(eligibleTyres, settings);
+  if (!appliedToTyres || (condition !== "ALL" && !isTyreConditionEligible(itemCondition, condition))) {
+    return Number(Math.max(0, unitPrice).toFixed(2));
+  }
+  return Number((Math.max(0, unitPrice) * (1 - percent / 100)).toFixed(2));
+}
+
+/**
+ * Calculates the base montage price per tire (before quantity discount) based on its size / diameter and site settings.
  */
 export function getMontagePriceForTyre(
   tyre: TyreMontageInfo,
@@ -128,7 +273,7 @@ export function getMontagePriceForTyre(
 }
 
 /**
- * Calculates total montage cost and breakdown for an array of cart/order items.
+ * Calculates total montage cost (including any active quantity discount) and breakdown for an array of cart/order items.
  */
 export function calculateCartMontage(
   items: Array<{
@@ -137,19 +282,27 @@ export function calculateCartMontage(
     size?: string | null;
     diameter?: number | null;
     runflat?: boolean | null;
+    condition?: string | null;
     quantity: number;
     brand?: string;
     model?: string;
   }>,
   settings?: Partial<SiteSettings> | null
 ): CartMontageResult {
+  const totalTyres = items.reduce(
+    (sum, item) => sum + Math.max(1, parseInt(String(item.quantity), 10) || 1),
+    0
+  );
+  const eligibleTyres = getEligibleTyreCount(items, settings);
+  const discount = getMontageDiscountInfo(eligibleTyres, settings);
+
   const breakdown: MontageBreakdownItem[] = [];
+  let originalTotal = 0;
   let total = 0;
-  let totalTyres = 0;
 
   for (const item of items) {
     const qty = Math.max(1, parseInt(String(item.quantity), 10) || 1);
-    const unitPrice = getMontagePriceForTyre(
+    const originalUnitPrice = getMontagePriceForTyre(
       {
         id: item.id || item.tyreId,
         size: item.size,
@@ -161,10 +314,13 @@ export function calculateCartMontage(
       settings
     );
 
+    const unitPrice = applyMontageDiscount(originalUnitPrice, eligibleTyres, settings, item.condition);
     const diameter = extractTyreDiameter(item.size, item.diameter);
+    const originalSub = Number((originalUnitPrice * qty).toFixed(2));
     const subtotal = Number((unitPrice * qty).toFixed(2));
+
+    originalTotal += originalSub;
     total += subtotal;
-    totalTyres += qty;
 
     const diameterLabel = diameter ? `${diameter} inch` : (item.size || "standaard");
     const label = `Montage & balancering (${diameterLabel}${item.runflat ? " · Runflat" : ""})`;
@@ -174,6 +330,7 @@ export function calculateCartMontage(
       label,
       size: item.size || (diameter ? `R${diameter}` : ""),
       diameter,
+      originalUnitPrice,
       unitPrice,
       quantity: qty,
       subtotal,
@@ -181,9 +338,11 @@ export function calculateCartMontage(
     });
   }
 
+  originalTotal = Number(originalTotal.toFixed(2));
   total = Number(total.toFixed(2));
+  const discountAmount = Number(Math.max(0, originalTotal - total).toFixed(2));
 
-  // Build a concise human summary e.g. "4 banden (4× 16\" à €19.99)" or "4 banden (2× 16\" à €19.99, 2× 19\" à €25.00)"
+  // Build a concise human summary e.g. "4 banden (4× 16\" à €10.00)"
   const groups: Record<string, { qty: number; unitPrice: number; inchLabel: string }> = {};
   for (const b of breakdown) {
     const key = `${b.diameter ?? "std"}_${b.unitPrice}`;
@@ -204,6 +363,9 @@ export function calculateCartMontage(
 
   return {
     total,
+    originalTotal,
+    discountAmount,
+    discount,
     totalTyres,
     breakdown,
     summaryText,

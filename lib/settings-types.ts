@@ -35,6 +35,12 @@ export interface SiteSettings {
   montage_price_22_plus: string;
   montage_runflat_surcharge: string;
   montage_custom_rates_json: string;
+  montage_discount_enabled: string;
+  montage_discount_percent: string;
+  montage_discount_min_tyres: string;
+  montage_discount_target: string; // "MONTAGE" | "TYRES" | "BOTH"
+  montage_discount_condition: string; // "ALL" | "NEW" | "USED"
+  montage_discount_sync_banner: string; // "true" | "false"
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -74,4 +80,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   montage_price_22_plus: "35.00",
   montage_runflat_surcharge: "0.00",
   montage_custom_rates_json: "{}",
+  montage_discount_enabled: "false",
+  montage_discount_percent: "50",
+  montage_discount_min_tyres: "4",
+  montage_discount_target: "MONTAGE",
+  montage_discount_condition: "ALL",
+  montage_discount_sync_banner: "true",
 };

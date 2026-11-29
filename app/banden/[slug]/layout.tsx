@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ReactNode, Suspense } from "react";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { stripHtmlTags } from "@/lib/html-utils";
 
 const SITE_URL = "https://www.gentbandenservice.be";
 const OG_IMAGE = `${SITE_URL}/og-image.jpg`;
@@ -82,8 +83,9 @@ async function buildMetadata(slug: string): Promise<Metadata> {
   // Include space-separated size variant so Google matches both "205/55R16" and "205 55r16"
   const sizeSpaced = tyre.size.replace(/[/R]/gi, (m) => (m === "/" ? " " : " R")).replace(/\s+/, " ").trim();
   const title = `${conditionLabel} ${tyre.brand} ${tyre.model} ${tyre.size} — ${seasonLabel} Gent`;
+  const plainDesc = stripHtmlTags(tyre.description);
   const description =
-    tyre.description?.slice(0, 155) ??
+    plainDesc ? plainDesc.slice(0, 155) :
     `${conditionLabel} ${tyre.brand} ${tyre.model} band maat ${tyre.size} (${sizeSpaced}). ${seasonLabel}. Slechts €${tyre.price.toFixed(2)} bij Gent Bandenservice BV in Sint-Amandsberg, Gent.`;
 
   const primaryImg = tyre.images?.find((i) => i.isPrimary) ?? tyre.images?.[0];
@@ -148,7 +150,7 @@ async function TyreJsonLd({ params }: { params: Promise<{ slug: string }> }) {
     name: `${tyre.brand} ${tyre.model} ${tyre.size}`,
     image: tyre.images?.map((img) => img.url) || [OG_IMAGE],
     description:
-      tyre.description ||
+      stripHtmlTags(tyre.description) ||
       `${tyre.brand} ${tyre.model} band, maat ${tyre.size}. Beschikbaar bij Gent Bandenservice BV.`,
     brand: {
       "@type": "Brand",

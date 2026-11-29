@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { SiteSettings, DEFAULT_SITE_SETTINGS } from "@/lib/settings-types";
-import { getMontagePriceForTyre, extractTyreDiameter } from "@/lib/montage";
+import { getMontagePriceForTyre, extractTyreDiameter, calculateCartMontage, buildDiscountBannerText, DiscountTarget, DiscountCondition } from "@/lib/montage";
 
 export default function AdminSettingsView() {
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
@@ -751,8 +751,225 @@ export default function AdminSettingsView() {
               </div>
             </div>
 
+            {/* Korting / Actie (Montage, Banden of Beide) */}
+            <div style={{ marginTop: 24, padding: "18px 20px", background: settings.montage_discount_enabled === "true" ? "rgba(16, 185, 129, 0.06)" : "rgba(255,255,255,0.02)", border: settings.montage_discount_enabled === "true" ? "1px solid rgba(16, 185, 129, 0.35)" : "1px solid rgba(255,255,255,0.08)", borderRadius: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "1.05rem" }}>🏷️</span>
+                    <span style={{ fontWeight: 800, fontSize: "0.95rem", color: settings.montage_discount_enabled === "true" ? "#34d399" : "#fff" }}>
+                      Korting &amp; Actie (Automatisch in kassa &amp; banner)
+                    </span>
+                    {settings.montage_discount_enabled === "true" && (
+                      <span style={{ fontSize: "0.72rem", fontWeight: 800, padding: "2px 8px", borderRadius: 20, background: "rgba(16, 185, 129, 0.2)", color: "#34d399", border: "1px solid rgba(16, 185, 129, 0.4)" }}>
+                        ACTIEF: -{settings.montage_discount_percent || "0"}% op {settings.montage_discount_target === "BOTH" ? "Banden & Montage" : settings.montage_discount_target === "TYRES" ? "Banden" : "Montage"} ({settings.montage_discount_condition === "NEW" ? "alleen nieuw" : settings.montage_discount_condition === "USED" ? "alleen tweedehands" : "alle banden"}) vanaf {settings.montage_discount_min_tyres || "4"} banden
+                      </span>
+                    )}
+                  </div>
+                  <p style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "rgba(255,255,255,0.55)" }}>
+                    Pas automatisch korting toe op montage &amp; balanceren, op de banden zelf, of op beide — en toon de actie automatisch in de websitebanner.
+                  </p>
+                </div>
+
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 10, cursor: "pointer", padding: "8px 14px", borderRadius: 8, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)" }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.montage_discount_enabled === "true"}
+                    onChange={(e) => {
+                      const enabled = e.target.checked;
+                      const pct = parseFloat(settings.montage_discount_percent || "50") || 0;
+                      const minT = parseInt(settings.montage_discount_min_tyres || "4", 10) || 4;
+                      const tgt = (settings.montage_discount_target || "MONTAGE") as DiscountTarget;
+                      const cond = (settings.montage_discount_condition || "ALL") as DiscountCondition;
+                      const sync = settings.montage_discount_sync_banner !== "false";
+                      setSettings((prev) => ({
+                        ...prev,
+                        montage_discount_enabled: enabled ? "true" : "false",
+                        ...(sync && enabled
+                          ? {
+                              shop_banner_enabled: "true",
+                              shop_message: buildDiscountBannerText(pct, minT, tgt, cond),
+                            }
+                          : sync && !enabled
+                          ? {
+                              shop_banner_enabled: "false",
+                            }
+                          : {}),
+                      }));
+                    }}
+                    style={{ width: 18, height: 18, accentColor: "#10b981" }}
+                  />
+                  <span style={{ fontWeight: 700, fontSize: "0.85rem", color: settings.montage_discount_enabled === "true" ? "#34d399" : "rgba(255,255,255,0.75)" }}>
+                    {settings.montage_discount_enabled === "true" ? "Korting ingeschakeld" : "Korting uitgeschakeld"}
+                  </span>
+                </label>
+              </div>
+
+              <div className="admin-settings-grid" style={{ marginTop: 8 }}>
+                <div className="admin-settings-field">
+                  <label className="admin-settings-label">
+                    Korting geldt voor
+                  </label>
+                  <select
+                    value={settings.montage_discount_target || "MONTAGE"}
+                    onChange={(e) => {
+                      const tgt = e.target.value as DiscountTarget;
+                      const pct = parseFloat(settings.montage_discount_percent || "50") || 0;
+                      const minT = parseInt(settings.montage_discount_min_tyres || "4", 10) || 4;
+                      const cond = (settings.montage_discount_condition || "ALL") as DiscountCondition;
+                      const sync = settings.montage_discount_sync_banner !== "false";
+                      setSettings((prev) => ({
+                        ...prev,
+                        montage_discount_target: tgt,
+                        ...(sync && prev.montage_discount_enabled === "true"
+                          ? { shop_banner_enabled: "true", shop_message: buildDiscountBannerText(pct, minT, tgt, cond) }
+                          : {}),
+                      }));
+                    }}
+                    className="admin-settings-input"
+                  >
+                    <option value="MONTAGE">Alleen Montage &amp; Balanceren</option>
+                    <option value="TYRES">Alleen Banden (bandenprijs)</option>
+                    <option value="BOTH">Banden + Montage &amp; Balanceren (hele bestelling)</option>
+                  </select>
+                  <span className="admin-settings-hint">Kies of de korting op montage, banden of beide wordt toegepast.</span>
+                </div>
+
+                <div className="admin-settings-field">
+                  <label className="admin-settings-label">
+                    Geldt voor bandenconditie
+                  </label>
+                  <select
+                    value={settings.montage_discount_condition || "ALL"}
+                    onChange={(e) => {
+                      const cond = e.target.value as DiscountCondition;
+                      const pct = parseFloat(settings.montage_discount_percent || "50") || 0;
+                      const minT = parseInt(settings.montage_discount_min_tyres || "4", 10) || 4;
+                      const tgt = (settings.montage_discount_target || "MONTAGE") as DiscountTarget;
+                      const sync = settings.montage_discount_sync_banner !== "false";
+                      setSettings((prev) => ({
+                        ...prev,
+                        montage_discount_condition: cond,
+                        ...(sync && prev.montage_discount_enabled === "true"
+                          ? { shop_banner_enabled: "true", shop_message: buildDiscountBannerText(pct, minT, tgt, cond) }
+                          : {}),
+                      }));
+                    }}
+                    className="admin-settings-input"
+                  >
+                    <option value="ALL">Alle banden (nieuw + tweedehands)</option>
+                    <option value="NEW">Alleen nieuwe banden</option>
+                    <option value="USED">Alleen tweedehands banden</option>
+                  </select>
+                  <span className="admin-settings-hint">Beperk de actie tot alleen nieuwe, alleen tweedehands of alle banden.</span>
+                </div>
+
+                <div className="admin-settings-field">
+                  <label className="admin-settings-label">
+                    Kortingspercentage
+                  </label>
+                  <div className="admin-settings-input-wrap">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="1"
+                      value={settings.montage_discount_percent}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const pct = parseFloat(val || "0") || 0;
+                        const minT = parseInt(settings.montage_discount_min_tyres || "4", 10) || 4;
+                        const tgt = (settings.montage_discount_target || "MONTAGE") as DiscountTarget;
+                        const cond = (settings.montage_discount_condition || "ALL") as DiscountCondition;
+                        const sync = settings.montage_discount_sync_banner !== "false";
+                        setSettings((prev) => ({
+                          ...prev,
+                          montage_discount_percent: val,
+                          ...(sync && prev.montage_discount_enabled === "true"
+                            ? { shop_banner_enabled: "true", shop_message: buildDiscountBannerText(pct, minT, tgt, cond) }
+                            : {}),
+                        }));
+                      }}
+                      placeholder="50"
+                      className="admin-settings-input"
+                    />
+                    <span className="admin-settings-suffix">%</span>
+                  </div>
+                  <span className="admin-settings-hint">Bijv. 50 voor 50% korting, of 100 voor gratis.</span>
+                </div>
+
+                <div className="admin-settings-field">
+                  <label className="admin-settings-label">
+                    Minimaal aantal banden voor korting
+                  </label>
+                  <div className="admin-settings-input-wrap">
+                    <input
+                      type="number"
+                      min="1"
+                      max="20"
+                      step="1"
+                      value={settings.montage_discount_min_tyres}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const pct = parseFloat(settings.montage_discount_percent || "0") || 0;
+                        const minT = parseInt(val || "1", 10) || 1;
+                        const tgt = (settings.montage_discount_target || "MONTAGE") as DiscountTarget;
+                        const cond = (settings.montage_discount_condition || "ALL") as DiscountCondition;
+                        const sync = settings.montage_discount_sync_banner !== "false";
+                        setSettings((prev) => ({
+                          ...prev,
+                          montage_discount_min_tyres: val,
+                          ...(sync && prev.montage_discount_enabled === "true"
+                            ? { shop_banner_enabled: "true", shop_message: buildDiscountBannerText(pct, minT, tgt, cond) }
+                            : {}),
+                        }));
+                      }}
+                      placeholder="4"
+                      className="admin-settings-input"
+                    />
+                    <span className="admin-settings-suffix">banden</span>
+                  </div>
+                  <span className="admin-settings-hint">Bijv. 4 = korting vanaf 4 banden, 1 = altijd voor elke bestelling.</span>
+                </div>
+              </div>
+
+              {/* Banner Auto-Sync Option */}
+              <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.08)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: "0.84rem", color: "rgba(255,255,255,0.85)" }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.montage_discount_sync_banner !== "false"}
+                    onChange={(e) => {
+                      const sync = e.target.checked;
+                      const pct = parseFloat(settings.montage_discount_percent || "0") || 0;
+                      const minT = parseInt(settings.montage_discount_min_tyres || "4", 10) || 4;
+                      const tgt = (settings.montage_discount_target || "MONTAGE") as DiscountTarget;
+                      const cond = (settings.montage_discount_condition || "ALL") as DiscountCondition;
+                      setSettings((prev) => ({
+                        ...prev,
+                        montage_discount_sync_banner: sync ? "true" : "false",
+                        ...(sync && prev.montage_discount_enabled === "true"
+                          ? { shop_banner_enabled: "true", shop_message: buildDiscountBannerText(pct, minT, tgt, cond) }
+                          : {}),
+                      }));
+                    }}
+                    style={{ width: 16, height: 16, accentColor: "#38bdf8" }}
+                  />
+                  <span>
+                    <strong>Automatisch in websitebanner tonen</strong> — synchroniseer deze actie met de aankondigingsbalk bovenaan de website
+                  </span>
+                </label>
+
+                {settings.montage_discount_enabled === "true" && settings.montage_discount_sync_banner !== "false" && (
+                  <span style={{ fontSize: "0.78rem", color: "#38bdf8", fontStyle: "italic" }}>
+                    Banner: &ldquo;{settings.shop_message || buildDiscountBannerText(parseFloat(settings.montage_discount_percent || "0") || 0, parseInt(settings.montage_discount_min_tyres || "4", 10) || 4, (settings.montage_discount_target || "MONTAGE") as DiscountTarget, (settings.montage_discount_condition || "ALL") as DiscountCondition)}&rdquo;
+                  </span>
+                )}
+              </div>
+            </div>
+
             {/* Interactive Live Calculator / Tester */}
-            <div style={{ marginTop: 24, padding: "18px 20px", background: "rgba(255,255,255,0.02)", border: "1px dashed rgba(245, 158, 11, 0.3)", borderRadius: 12 }}>
+            <div style={{ marginTop: 20, padding: "18px 20px", background: "rgba(255,255,255,0.02)", border: "1px dashed rgba(245, 158, 11, 0.3)", borderRadius: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
                 <span style={{ fontSize: "1rem" }}>🧮</span>
                 <span style={{ fontWeight: 700, fontSize: "0.92rem", color: "#f59e0b" }}>
@@ -799,24 +1016,32 @@ export default function AdminSettingsView() {
                     Runflat band
                   </label>
                 </div>
-                <div style={{ marginLeft: "auto", textAlign: "right", minWidth: 160 }}>
+                <div style={{ marginLeft: "auto", textAlign: "right", minWidth: 190 }}>
                   <span style={{ fontSize: "0.72rem", textTransform: "uppercase", color: "rgba(255,255,255,0.5)", display: "block" }}>
                     Berekende Montageprijs
                   </span>
                   {(() => {
-                    const unitP = getMontagePriceForTyre(
-                      { size: calcSize, runflat: calcRunflat },
+                    const calcRes = calculateCartMontage(
+                      [{ size: calcSize, runflat: calcRunflat, quantity: calcQty }],
                       settings
                     );
-                    const totalP = (unitP * calcQty).toFixed(2);
+                    const unitP = calcRes.breakdown[0]?.unitPrice ?? getMontagePriceForTyre({ size: calcSize, runflat: calcRunflat }, settings);
                     const d = extractTyreDiameter(calcSize);
                     return (
                       <div>
-                        <span style={{ fontSize: "1.25rem", fontWeight: 800, color: "#10b981" }}>
-                          €{totalP}
-                        </span>
+                        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "flex-end", gap: 8 }}>
+                          {calcRes.discount.applied && (
+                            <span style={{ fontSize: "0.95rem", color: "rgba(255,255,255,0.45)", textDecoration: "line-through" }}>
+                              €{calcRes.originalTotal.toFixed(2)}
+                            </span>
+                          )}
+                          <span style={{ fontSize: "1.25rem", fontWeight: 800, color: "#10b981" }}>
+                            €{calcRes.total.toFixed(2)}
+                          </span>
+                        </div>
                         <span style={{ fontSize: "0.78rem", color: "rgba(255,255,255,0.6)", display: "block" }}>
-                          ({calcQty}× €{unitP.toFixed(2)} / band · {d ? `${d} inch` : "standaard"})
+                          ({calcQty}× €{unitP.toFixed(2)} / band · {d ? `${d} inch` : "standaard"}
+                          {calcRes.discount.applied ? ` · -${calcRes.discount.percent}% korting` : ""})
                         </span>
                       </div>
                     );

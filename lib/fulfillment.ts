@@ -6,7 +6,7 @@ import {
   sendAppointmentNotification,
 } from "@/lib/resend";
 import { getSiteSettings } from "@/lib/settings";
-import { getMontagePriceForTyre, calculateCartMontage } from "@/lib/montage";
+import { getMontagePriceForTyre, calculateCartMontage, applyTyreDiscount, getEligibleTyreCount } from "@/lib/montage";
 
 // Process-level in-flight mutex keyed by Stripe session ID to prevent race condition
 // duplicates when Stripe webhook and user redirect hit the server simultaneously.
@@ -127,20 +127,36 @@ async function doFulfillStripeSession(session: Stripe.Checkout.Session) {
     ? [deliveryStreet, `${deliveryPostalCode || ""} ${deliveryCity || ""}`.trim(), deliveryCountry].filter(Boolean).join(", ")
     : meta.deliveryAddress || "";
 
-  let tyreTotal = 0;
-  let totalTyreCount = 0;
-  const orderItemsData: Array<{ tyreId: string; quantity: number; price: number; brand: string; model: string; size: string }> = [];
+  let settings = null;
+  try {
+    settings = await getSiteSettings();
+  } catch {}
 
-  for (const it of itemsToFulfill) {
-    const tyre = await prisma.tyre.findUnique({ where: { id: it.tyreId } });
+  let tyreTotal = 0;
+  const totalTyreCount = itemsToFulfill.reduce((sum, it) => sum + (it.quantity || 1), 0);
+  const loadedTyres = await Promise.all(
+    itemsToFulfill.map(async (it) => ({
+      it,
+      tyre: await prisma.tyre.findUnique({ where: { id: it.tyreId } }),
+    }))
+  );
+  const eligibleTyreCount = getEligibleTyreCount(
+    loadedTyres
+      .filter((x) => x.tyre !== null)
+      .map((x) => ({ quantity: x.it.quantity, condition: x.tyre!.condition })),
+    settings
+  );
+
+  const orderItemsData: Array<{ tyreId: string; quantity: number; price: number; brand: string; model: string; size: string; condition: string }> = [];
+
+  for (const { it, tyre } of loadedTyres) {
     if (!tyre) {
       console.warn("[Fulfillment] Tyre not found:", it.tyreId);
       continue;
     }
 
-    const itemPrice = tyre.price;
+    const itemPrice = applyTyreDiscount(tyre.price, eligibleTyreCount, settings, tyre.condition);
     tyreTotal += itemPrice * it.quantity;
-    totalTyreCount += it.quantity;
 
     orderItemsData.push({
       tyreId: tyre.id,
@@ -149,28 +165,34 @@ async function doFulfillStripeSession(session: Stripe.Checkout.Session) {
       brand: tyre.brand,
       model: tyre.model,
       size: tyre.size,
+      condition: tyre.condition,
     });
   }
 
   const requestedQty = parseInt(meta.totalTyres || "4", 10) || (totalTyreCount > 0 ? totalTyreCount : 4);
 
-  // Dynamic montage total: sum per-tyre price based on the actual tyre size from DB
+  // Dynamic montage total: sum per-tyre price based on the actual tyre size + quantity discount from DB
   let montageTotal = 0;
   if (withMontage) {
-    let settings = null;
-    try {
-      settings = await getSiteSettings();
-    } catch {}
-    for (const item of orderItemsData) {
-      const unitPrice = getMontagePriceForTyre({ size: item.size }, settings);
-      montageTotal += unitPrice * item.quantity;
+    if (orderItemsData.length > 0) {
+      const calcRes = calculateCartMontage(
+        orderItemsData.map((item) => ({
+          tyreId: item.tyreId,
+          size: item.size,
+          condition: item.condition,
+          quantity: item.quantity,
+        })),
+        settings
+      );
+      montageTotal = calcRes.total;
+    } else {
+      // Fallback: pure service appointment without tyre items
+      const calcRes = calculateCartMontage(
+        [{ size: meta.tyreSize || null, quantity: requestedQty }],
+        settings
+      );
+      montageTotal = calcRes.total;
     }
-    // Fallback: if no items (pure service appointment), use default price × requestedQty
-    if (orderItemsData.length === 0) {
-      const defaultPrice = settings ? parseFloat(settings.montage_default_price) || 19.99 : 19.99;
-      montageTotal = defaultPrice * requestedQty;
-    }
-    montageTotal = Math.round(montageTotal * 100) / 100;
   }
   const calculatedTotal = tyreTotal + montageTotal;
   const finalTotal = session.amount_total ? session.amount_total / 100 : calculatedTotal;
