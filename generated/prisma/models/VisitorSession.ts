@@ -45,6 +45,15 @@ export type VisitorSessionMinAggregateOutputType = {
   device: string | null
   browser: string | null
   os: string | null
+  country: string | null
+  region: string | null
+  city: string | null
+  language: string | null
+  timezone: string | null
+  screenSize: string | null
+  utmSource: string | null
+  utmMedium: string | null
+  utmCampaign: string | null
   referrer: string | null
   entryPath: string | null
   exitPath: string | null
@@ -63,6 +72,15 @@ export type VisitorSessionMaxAggregateOutputType = {
   device: string | null
   browser: string | null
   os: string | null
+  country: string | null
+  region: string | null
+  city: string | null
+  language: string | null
+  timezone: string | null
+  screenSize: string | null
+  utmSource: string | null
+  utmMedium: string | null
+  utmCampaign: string | null
   referrer: string | null
   entryPath: string | null
   exitPath: string | null
@@ -81,6 +99,15 @@ export type VisitorSessionCountAggregateOutputType = {
   device: number
   browser: number
   os: number
+  country: number
+  region: number
+  city: number
+  language: number
+  timezone: number
+  screenSize: number
+  utmSource: number
+  utmMedium: number
+  utmCampaign: number
   referrer: number
   entryPath: number
   exitPath: number
@@ -111,6 +138,15 @@ export type VisitorSessionMinAggregateInputType = {
   device?: true
   browser?: true
   os?: true
+  country?: true
+  region?: true
+  city?: true
+  language?: true
+  timezone?: true
+  screenSize?: true
+  utmSource?: true
+  utmMedium?: true
+  utmCampaign?: true
   referrer?: true
   entryPath?: true
   exitPath?: true
@@ -129,6 +165,15 @@ export type VisitorSessionMaxAggregateInputType = {
   device?: true
   browser?: true
   os?: true
+  country?: true
+  region?: true
+  city?: true
+  language?: true
+  timezone?: true
+  screenSize?: true
+  utmSource?: true
+  utmMedium?: true
+  utmCampaign?: true
   referrer?: true
   entryPath?: true
   exitPath?: true
@@ -147,6 +192,15 @@ export type VisitorSessionCountAggregateInputType = {
   device?: true
   browser?: true
   os?: true
+  country?: true
+  region?: true
+  city?: true
+  language?: true
+  timezone?: true
+  screenSize?: true
+  utmSource?: true
+  utmMedium?: true
+  utmCampaign?: true
   referrer?: true
   entryPath?: true
   exitPath?: true
@@ -252,6 +306,15 @@ export type VisitorSessionGroupByOutputType = {
   device: string | null
   browser: string | null
   os: string | null
+  country: string | null
+  region: string | null
+  city: string | null
+  language: string | null
+  timezone: string | null
+  screenSize: string | null
+  utmSource: string | null
+  utmMedium: string | null
+  utmCampaign: string | null
   referrer: string | null
   entryPath: string
   exitPath: string | null
@@ -293,6 +356,15 @@ export type VisitorSessionWhereInput = {
   device?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
   browser?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
   os?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  country?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  region?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  city?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  language?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  timezone?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  screenSize?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  utmSource?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  utmMedium?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  utmCampaign?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
   referrer?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
   entryPath?: Prisma.StringFilter<"VisitorSession"> | string
   exitPath?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
@@ -312,6 +384,15 @@ export type VisitorSessionOrderByWithRelationInput = {
   device?: Prisma.SortOrderInput | Prisma.SortOrder
   browser?: Prisma.SortOrderInput | Prisma.SortOrder
   os?: Prisma.SortOrderInput | Prisma.SortOrder
+  country?: Prisma.SortOrderInput | Prisma.SortOrder
+  region?: Prisma.SortOrderInput | Prisma.SortOrder
+  city?: Prisma.SortOrderInput | Prisma.SortOrder
+  language?: Prisma.SortOrderInput | Prisma.SortOrder
+  timezone?: Prisma.SortOrderInput | Prisma.SortOrder
+  screenSize?: Prisma.SortOrderInput | Prisma.SortOrder
+  utmSource?: Prisma.SortOrderInput | Prisma.SortOrder
+  utmMedium?: Prisma.SortOrderInput | Prisma.SortOrder
+  utmCampaign?: Prisma.SortOrderInput | Prisma.SortOrder
   referrer?: Prisma.SortOrderInput | Prisma.SortOrder
   entryPath?: Prisma.SortOrder
   exitPath?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -334,6 +415,15 @@ export type VisitorSessionWhereUniqueInput = Prisma.AtLeast<{
   device?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
   browser?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
   os?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  country?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  region?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  city?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  language?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  timezone?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  screenSize?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  utmSource?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  utmMedium?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
+  utmCampaign?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
   referrer?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
   entryPath?: Prisma.StringFilter<"VisitorSession"> | string
   exitPath?: Prisma.StringNullableFilter<"VisitorSession"> | string | null
@@ -353,6 +443,15 @@ export type VisitorSessionOrderByWithAggregationInput = {
   device?: Prisma.SortOrderInput | Prisma.SortOrder
   browser?: Prisma.SortOrderInput | Prisma.SortOrder
   os?: Prisma.SortOrderInput | Prisma.SortOrder
+  country?: Prisma.SortOrderInput | Prisma.SortOrder
+  region?: Prisma.SortOrderInput | Prisma.SortOrder
+  city?: Prisma.SortOrderInput | Prisma.SortOrder
+  language?: Prisma.SortOrderInput | Prisma.SortOrder
+  timezone?: Prisma.SortOrderInput | Prisma.SortOrder
+  screenSize?: Prisma.SortOrderInput | Prisma.SortOrder
+  utmSource?: Prisma.SortOrderInput | Prisma.SortOrder
+  utmMedium?: Prisma.SortOrderInput | Prisma.SortOrder
+  utmCampaign?: Prisma.SortOrderInput | Prisma.SortOrder
   referrer?: Prisma.SortOrderInput | Prisma.SortOrder
   entryPath?: Prisma.SortOrder
   exitPath?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -379,6 +478,15 @@ export type VisitorSessionScalarWhereWithAggregatesInput = {
   device?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
   browser?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
   os?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
+  country?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
+  region?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
+  city?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
+  language?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
+  timezone?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
+  screenSize?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
+  utmSource?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
+  utmMedium?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
+  utmCampaign?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
   referrer?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
   entryPath?: Prisma.StringWithAggregatesFilter<"VisitorSession"> | string
   exitPath?: Prisma.StringNullableWithAggregatesFilter<"VisitorSession"> | string | null
@@ -397,6 +505,15 @@ export type VisitorSessionCreateInput = {
   device?: string | null
   browser?: string | null
   os?: string | null
+  country?: string | null
+  region?: string | null
+  city?: string | null
+  language?: string | null
+  timezone?: string | null
+  screenSize?: string | null
+  utmSource?: string | null
+  utmMedium?: string | null
+  utmCampaign?: string | null
   referrer?: string | null
   entryPath: string
   exitPath?: string | null
@@ -416,6 +533,15 @@ export type VisitorSessionUncheckedCreateInput = {
   device?: string | null
   browser?: string | null
   os?: string | null
+  country?: string | null
+  region?: string | null
+  city?: string | null
+  language?: string | null
+  timezone?: string | null
+  screenSize?: string | null
+  utmSource?: string | null
+  utmMedium?: string | null
+  utmCampaign?: string | null
   referrer?: string | null
   entryPath: string
   exitPath?: string | null
@@ -435,6 +561,15 @@ export type VisitorSessionUpdateInput = {
   device?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   browser?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   os?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  region?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  language?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  screenSize?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmMedium?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmCampaign?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   referrer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   entryPath?: Prisma.StringFieldUpdateOperationsInput | string
   exitPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -454,6 +589,15 @@ export type VisitorSessionUncheckedUpdateInput = {
   device?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   browser?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   os?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  region?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  language?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  screenSize?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmMedium?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmCampaign?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   referrer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   entryPath?: Prisma.StringFieldUpdateOperationsInput | string
   exitPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -473,6 +617,15 @@ export type VisitorSessionCreateManyInput = {
   device?: string | null
   browser?: string | null
   os?: string | null
+  country?: string | null
+  region?: string | null
+  city?: string | null
+  language?: string | null
+  timezone?: string | null
+  screenSize?: string | null
+  utmSource?: string | null
+  utmMedium?: string | null
+  utmCampaign?: string | null
   referrer?: string | null
   entryPath: string
   exitPath?: string | null
@@ -491,6 +644,15 @@ export type VisitorSessionUpdateManyMutationInput = {
   device?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   browser?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   os?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  region?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  language?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  screenSize?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmMedium?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmCampaign?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   referrer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   entryPath?: Prisma.StringFieldUpdateOperationsInput | string
   exitPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -509,6 +671,15 @@ export type VisitorSessionUncheckedUpdateManyInput = {
   device?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   browser?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   os?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  region?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  language?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  screenSize?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmMedium?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmCampaign?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   referrer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   entryPath?: Prisma.StringFieldUpdateOperationsInput | string
   exitPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -527,6 +698,15 @@ export type VisitorSessionCountOrderByAggregateInput = {
   device?: Prisma.SortOrder
   browser?: Prisma.SortOrder
   os?: Prisma.SortOrder
+  country?: Prisma.SortOrder
+  region?: Prisma.SortOrder
+  city?: Prisma.SortOrder
+  language?: Prisma.SortOrder
+  timezone?: Prisma.SortOrder
+  screenSize?: Prisma.SortOrder
+  utmSource?: Prisma.SortOrder
+  utmMedium?: Prisma.SortOrder
+  utmCampaign?: Prisma.SortOrder
   referrer?: Prisma.SortOrder
   entryPath?: Prisma.SortOrder
   exitPath?: Prisma.SortOrder
@@ -550,6 +730,15 @@ export type VisitorSessionMaxOrderByAggregateInput = {
   device?: Prisma.SortOrder
   browser?: Prisma.SortOrder
   os?: Prisma.SortOrder
+  country?: Prisma.SortOrder
+  region?: Prisma.SortOrder
+  city?: Prisma.SortOrder
+  language?: Prisma.SortOrder
+  timezone?: Prisma.SortOrder
+  screenSize?: Prisma.SortOrder
+  utmSource?: Prisma.SortOrder
+  utmMedium?: Prisma.SortOrder
+  utmCampaign?: Prisma.SortOrder
   referrer?: Prisma.SortOrder
   entryPath?: Prisma.SortOrder
   exitPath?: Prisma.SortOrder
@@ -568,6 +757,15 @@ export type VisitorSessionMinOrderByAggregateInput = {
   device?: Prisma.SortOrder
   browser?: Prisma.SortOrder
   os?: Prisma.SortOrder
+  country?: Prisma.SortOrder
+  region?: Prisma.SortOrder
+  city?: Prisma.SortOrder
+  language?: Prisma.SortOrder
+  timezone?: Prisma.SortOrder
+  screenSize?: Prisma.SortOrder
+  utmSource?: Prisma.SortOrder
+  utmMedium?: Prisma.SortOrder
+  utmCampaign?: Prisma.SortOrder
   referrer?: Prisma.SortOrder
   entryPath?: Prisma.SortOrder
   exitPath?: Prisma.SortOrder
@@ -610,6 +808,15 @@ export type VisitorSessionCreateWithoutPageViewsInput = {
   device?: string | null
   browser?: string | null
   os?: string | null
+  country?: string | null
+  region?: string | null
+  city?: string | null
+  language?: string | null
+  timezone?: string | null
+  screenSize?: string | null
+  utmSource?: string | null
+  utmMedium?: string | null
+  utmCampaign?: string | null
   referrer?: string | null
   entryPath: string
   exitPath?: string | null
@@ -628,6 +835,15 @@ export type VisitorSessionUncheckedCreateWithoutPageViewsInput = {
   device?: string | null
   browser?: string | null
   os?: string | null
+  country?: string | null
+  region?: string | null
+  city?: string | null
+  language?: string | null
+  timezone?: string | null
+  screenSize?: string | null
+  utmSource?: string | null
+  utmMedium?: string | null
+  utmCampaign?: string | null
   referrer?: string | null
   entryPath: string
   exitPath?: string | null
@@ -662,6 +878,15 @@ export type VisitorSessionUpdateWithoutPageViewsInput = {
   device?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   browser?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   os?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  region?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  language?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  screenSize?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmMedium?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmCampaign?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   referrer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   entryPath?: Prisma.StringFieldUpdateOperationsInput | string
   exitPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -680,6 +905,15 @@ export type VisitorSessionUncheckedUpdateWithoutPageViewsInput = {
   device?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   browser?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   os?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  region?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  language?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  screenSize?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmSource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmMedium?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  utmCampaign?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   referrer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   entryPath?: Prisma.StringFieldUpdateOperationsInput | string
   exitPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -729,6 +963,15 @@ export type VisitorSessionSelect<ExtArgs extends runtime.Types.Extensions.Intern
   device?: boolean
   browser?: boolean
   os?: boolean
+  country?: boolean
+  region?: boolean
+  city?: boolean
+  language?: boolean
+  timezone?: boolean
+  screenSize?: boolean
+  utmSource?: boolean
+  utmMedium?: boolean
+  utmCampaign?: boolean
   referrer?: boolean
   entryPath?: boolean
   exitPath?: boolean
@@ -749,6 +992,15 @@ export type VisitorSessionSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   device?: boolean
   browser?: boolean
   os?: boolean
+  country?: boolean
+  region?: boolean
+  city?: boolean
+  language?: boolean
+  timezone?: boolean
+  screenSize?: boolean
+  utmSource?: boolean
+  utmMedium?: boolean
+  utmCampaign?: boolean
   referrer?: boolean
   entryPath?: boolean
   exitPath?: boolean
@@ -767,6 +1019,15 @@ export type VisitorSessionSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   device?: boolean
   browser?: boolean
   os?: boolean
+  country?: boolean
+  region?: boolean
+  city?: boolean
+  language?: boolean
+  timezone?: boolean
+  screenSize?: boolean
+  utmSource?: boolean
+  utmMedium?: boolean
+  utmCampaign?: boolean
   referrer?: boolean
   entryPath?: boolean
   exitPath?: boolean
@@ -785,6 +1046,15 @@ export type VisitorSessionSelectScalar = {
   device?: boolean
   browser?: boolean
   os?: boolean
+  country?: boolean
+  region?: boolean
+  city?: boolean
+  language?: boolean
+  timezone?: boolean
+  screenSize?: boolean
+  utmSource?: boolean
+  utmMedium?: boolean
+  utmCampaign?: boolean
   referrer?: boolean
   entryPath?: boolean
   exitPath?: boolean
@@ -794,7 +1064,7 @@ export type VisitorSessionSelectScalar = {
   lastSeen?: boolean
 }
 
-export type VisitorSessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "visitorId" | "userId" | "ip" | "userAgent" | "device" | "browser" | "os" | "referrer" | "entryPath" | "exitPath" | "pageViewsCount" | "duration" | "firstSeen" | "lastSeen", ExtArgs["result"]["visitorSession"]>
+export type VisitorSessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "visitorId" | "userId" | "ip" | "userAgent" | "device" | "browser" | "os" | "country" | "region" | "city" | "language" | "timezone" | "screenSize" | "utmSource" | "utmMedium" | "utmCampaign" | "referrer" | "entryPath" | "exitPath" | "pageViewsCount" | "duration" | "firstSeen" | "lastSeen", ExtArgs["result"]["visitorSession"]>
 export type VisitorSessionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   pageViews?: boolean | Prisma.VisitorSession$pageViewsArgs<ExtArgs>
   _count?: boolean | Prisma.VisitorSessionCountOutputTypeDefaultArgs<ExtArgs>
@@ -816,6 +1086,15 @@ export type $VisitorSessionPayload<ExtArgs extends runtime.Types.Extensions.Inte
     device: string | null
     browser: string | null
     os: string | null
+    country: string | null
+    region: string | null
+    city: string | null
+    language: string | null
+    timezone: string | null
+    screenSize: string | null
+    utmSource: string | null
+    utmMedium: string | null
+    utmCampaign: string | null
     referrer: string | null
     entryPath: string
     exitPath: string | null
@@ -1255,6 +1534,15 @@ export interface VisitorSessionFieldRefs {
   readonly device: Prisma.FieldRef<"VisitorSession", 'String'>
   readonly browser: Prisma.FieldRef<"VisitorSession", 'String'>
   readonly os: Prisma.FieldRef<"VisitorSession", 'String'>
+  readonly country: Prisma.FieldRef<"VisitorSession", 'String'>
+  readonly region: Prisma.FieldRef<"VisitorSession", 'String'>
+  readonly city: Prisma.FieldRef<"VisitorSession", 'String'>
+  readonly language: Prisma.FieldRef<"VisitorSession", 'String'>
+  readonly timezone: Prisma.FieldRef<"VisitorSession", 'String'>
+  readonly screenSize: Prisma.FieldRef<"VisitorSession", 'String'>
+  readonly utmSource: Prisma.FieldRef<"VisitorSession", 'String'>
+  readonly utmMedium: Prisma.FieldRef<"VisitorSession", 'String'>
+  readonly utmCampaign: Prisma.FieldRef<"VisitorSession", 'String'>
   readonly referrer: Prisma.FieldRef<"VisitorSession", 'String'>
   readonly entryPath: Prisma.FieldRef<"VisitorSession", 'String'>
   readonly exitPath: Prisma.FieldRef<"VisitorSession", 'String'>

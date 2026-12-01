@@ -55,6 +55,19 @@ function TrackerContent() {
         ? `${window.location.origin}${prevPath}`
         : initialReferrerRef.current;
 
+      const language = typeof navigator !== "undefined" ? navigator.language || "" : "";
+      let timezone = "";
+      try {
+        timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      } catch {}
+      const screenSize =
+        typeof window !== "undefined" && window.screen
+          ? `${window.screen.width}×${window.screen.height}`
+          : "";
+      const utmSource = searchParams?.get("utm_source") || "";
+      const utmMedium = searchParams?.get("utm_medium") || "";
+      const utmCampaign = searchParams?.get("utm_campaign") || "";
+
       const payload = {
         path: fullPath,
         title: pageTitle,
@@ -62,6 +75,12 @@ function TrackerContent() {
         previousPath: prevPath || "",
         duration: durationSpent,
         isHeartbeat: false,
+        language,
+        timezone,
+        screenSize,
+        utmSource,
+        utmMedium,
+        utmCampaign,
       };
 
       try {

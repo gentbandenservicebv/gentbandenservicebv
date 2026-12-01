@@ -202,19 +202,27 @@ export default function VerkoopBandenPage() {
 
           <div className="vb-hero__trust">
             <div className="vb-hero__trust-item">
-              <span className="vb-hero__trust-icon">⚡</span>
+              <span className="vb-hero__trust-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
+              </span>
               Reactie binnen 1–2 werkdagen
             </div>
             <div className="vb-hero__trust-item">
-              <span className="vb-hero__trust-icon">💶</span>
-              Eerlijk & marktconform bod
+              <span className="vb-hero__trust-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10h12" /><path d="M4 14h9" /><path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2" /></svg>
+              </span>
+              Eerlijk &amp; marktconform bod
             </div>
             <div className="vb-hero__trust-item">
-              <span className="vb-hero__trust-icon">🛡️</span>
+              <span className="vb-hero__trust-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+              </span>
               100% Vrijblijvend
             </div>
             <div className="vb-hero__trust-item">
-              <span className="vb-hero__trust-icon">📍</span>
+              <span className="vb-hero__trust-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+              </span>
               Directe uitbetaling in Gent
             </div>
           </div>
@@ -699,6 +707,33 @@ export default function VerkoopBandenPage() {
                     </div>
                   )}
 
+                  <div
+                    style={{
+                      padding: "11px 14px",
+                      borderRadius: 10,
+                      background: "rgba(245, 158, 11, 0.08)",
+                      border: "1px solid rgba(245, 158, 11, 0.28)",
+                      color: "var(--text)",
+                      fontSize: "0.84rem",
+                      lineHeight: 1.5,
+                      marginBottom: 12,
+                    }}
+                  >
+                    <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="12" y1="16" x2="12" y2="12" />
+                        <line x1="12" y1="8" x2="12.01" y2="8" />
+                      </svg>
+                      Belangrijke voorwaarden:
+                    </strong>
+                    <ul style={{ margin: "6px 0 0 18px", padding: 0 }}>
+                      <li>U brengt de banden <strong>zelf binnen in onze garage</strong> in Gent (wij halen niet op).</li>
+                      <li>Het gaat om <strong>tweedehands banden</strong> — verwacht geen hoge nieuw- of winkelprijzen.</li>
+                      <li>Het definitieve bod geldt pas na <strong>fysieke controle</strong> ter plaatse.</li>
+                    </ul>
+                  </div>
+
                   <button
                     type="submit"
                     className="vb-btn vb-btn--primary vb-btn--full"
@@ -738,7 +773,16 @@ export default function VerkoopBandenPage() {
                 {/* What we buy */}
                 <div className="vb-aside__card vb-aside__card--highlight">
                   <div className="vb-aside__header">
-                    <div className="vb-aside__icon-wrap">🛞</div>
+                    <div className="vb-aside__icon-wrap">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10" />
+                        <circle cx="12" cy="12" r="4" />
+                        <line x1="12" y1="2" x2="12" y2="8" />
+                        <line x1="12" y1="16" x2="12" y2="22" />
+                        <line x1="2" y1="12" x2="8" y2="12" />
+                        <line x1="16" y1="12" x2="22" y2="12" />
+                      </svg>
+                    </div>
                     <h3 className="vb-aside__title">Welke banden kopen wij in?</h3>
                   </div>
                   <ul className="vb-aside__list">
@@ -758,14 +802,53 @@ export default function VerkoopBandenPage() {
                   </ul>
                 </div>
 
+                {/* Rules & Conditions */}
+                <div className="vb-aside__card">
+                  <div className="vb-aside__header">
+                    <div className="vb-aside__icon-wrap">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                        <rect x="9" y="3" width="6" height="4" rx="1" />
+                        <path d="M9 12h6" />
+                        <path d="M9 16h6" />
+                      </svg>
+                    </div>
+                    <h3 className="vb-aside__title">Voorwaarden &amp; Spelregels</h3>
+                  </div>
+                  <ul className="vb-aside__list">
+                    {[
+                      "U brengt de banden zelf binnen in onze garage in Gent (geen ophaaldienst)",
+                      "Banden bij voorkeur los (zonder velg) aanleveren; demontage van velgen kan apart verrekend worden",
+                      "Definitieve prijs pas na fysieke controle (profiel, luchtdichtheid en schade)",
+                      "Banden met droogtescheuren, ongelijke slijtage of zijwandschade worden geweigerd",
+                      "Geen onrealistische vraagprijzen: inkoop gebeurt aan realistische tweedehandswaarde",
+                      "Directe uitbetaling in de werkplaats na goedkeuring en inlevering",
+                    ].map((rule) => (
+                      <li key={rule}>
+                        <span className="vb-aside__check">•</span>
+                        {rule}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
                 {/* Pricing info */}
                 <div className="vb-aside__card">
                   <div className="vb-aside__header">
-                    <div className="vb-aside__icon-wrap">💶</div>
+                    <div className="vb-aside__icon-wrap">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4 10h12" />
+                        <path d="M4 14h9" />
+                        <path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2" />
+                      </svg>
+                    </div>
                     <h3 className="vb-aside__title">Hoe bepalen wij de prijs?</h3>
                   </div>
                   <p className="vb-aside__text">
                     Ons inkoopbod is gebaseerd op het merk, de courante bandenmaat, het resterende profiel in millimeters en de algehele staat.
+                  </p>
+                  <p className="vb-aside__text" style={{ fontWeight: 600, color: "var(--text)" }}>
+                    Houd er rekening mee dat het om gebruikte banden gaat: wij bieden een eerlijke, realistische inkoopprijs en geen hoge nieuw- of verkoopprijzen.
                   </p>
                   <p className="vb-aside__text">
                     Na akkoord op ons bod bent u welkom in onze werkplaats in Gent. De betaling gebeurt direct ter plaatse bij inlevering van de banden.
@@ -775,21 +858,33 @@ export default function VerkoopBandenPage() {
                 {/* Direct contact */}
                 <div className="vb-aside__card vb-aside__card--contact">
                   <div className="vb-aside__header">
-                    <div className="vb-aside__icon-wrap">📞</div>
+                    <div className="vb-aside__icon-wrap">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                      </svg>
+                    </div>
                     <h3 className="vb-aside__title">Direct advies nodig?</h3>
                   </div>
                   <p className="vb-aside__text">
                     Twijfelt u of uw banden geschikt zijn? Bel ons gerust voor vrijblijvend advies.
                   </p>
                   <a href="tel:+32467871205" className="vb-aside__phone">
-                    <span className="vb-aside__phone-icon">📱</span>
+                    <span className="vb-aside__phone-icon">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                        <line x1="12" y1="18" x2="12.01" y2="18" />
+                      </svg>
+                    </span>
                     <span className="vb-aside__phone-text">
                       <span className="vb-aside__phone-label">Direct bellen</span>
                       <span className="vb-aside__phone-number">0467 87 12 05</span>
                     </span>
                   </a>
                   <div className="vb-aside__hours">
-                    <span>🟢</span> Ma–Za: 09:00 – 18:00
+                    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                      <circle cx="5" cy="5" r="5" fill="#10b981" />
+                    </svg>
+                    Ma–Za: 09:00 – 18:00
                   </div>
                 </div>
               </aside>

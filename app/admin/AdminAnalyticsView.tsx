@@ -20,6 +20,15 @@ interface VisitorSessionEntry {
   device: string | null;
   browser: string | null;
   os: string | null;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  language: string | null;
+  timezone: string | null;
+  screenSize: string | null;
+  utmSource: string | null;
+  utmMedium: string | null;
+  utmCampaign: string | null;
   referrer: string | null;
   entryPath: string;
   exitPath: string | null;
@@ -53,6 +62,10 @@ interface AnalyticsPayload {
     count: number;
   }[];
   browserStats: {
+    name: string;
+    count: number;
+  }[];
+  cityStats?: {
     name: string;
     count: number;
   }[];
@@ -120,6 +133,10 @@ export default function AdminAnalyticsView() {
       s.entryPath.toLowerCase().includes(q) ||
       (s.exitPath && s.exitPath.toLowerCase().includes(q)) ||
       (s.referrer && s.referrer.toLowerCase().includes(q)) ||
+      (s.city && s.city.toLowerCase().includes(q)) ||
+      (s.country && s.country.toLowerCase().includes(q)) ||
+      (s.utmSource && s.utmSource.toLowerCase().includes(q)) ||
+      (s.language && s.language.toLowerCase().includes(q)) ||
       s.pageViews.some((pv) => pv.path.toLowerCase().includes(q) || (pv.title && pv.title.toLowerCase().includes(q)))
     );
   });
@@ -502,6 +519,38 @@ export default function AdminAnalyticsView() {
               ))}
             </div>
           </div>
+
+          {/* Top Cities */}
+          <div>
+            <h3 style={{ margin: "0 0 14px", fontSize: "1rem", fontWeight: 700, color: "#fff", display: "flex", alignItems: "center", gap: 8 }}>
+              <span>📍</span> Top Steden
+            </h3>
+
+            {(data?.cityStats || []).length === 0 ? (
+              <div style={{ fontSize: "0.8rem", color: "rgba(255,255,255,0.45)", padding: "10px 0" }}>
+                Locatiegegevens verschijnen zodra bezoekers via Vercel binnenkomen.
+              </div>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+                {(data?.cityStats || []).map((c) => (
+                  <div
+                    key={c.name}
+                    style={{
+                      background: "#10121a",
+                      border: "1px solid rgba(255,255,255,0.06)",
+                      borderRadius: 10,
+                      padding: "10px 14px",
+                    }}
+                  >
+                    <div style={{ fontSize: "0.75rem", color: "rgba(255,255,255,0.5)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {c.name}
+                    </div>
+                    <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#34d399", marginTop: 2 }}>{c.count}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -641,6 +690,37 @@ export default function AdminAnalyticsView() {
                       <span style={{ fontSize: "0.78rem", color: "rgba(255,255,255,0.6)" }}>
                         {deviceIcon} {session.device || "Desktop"} · {session.browser || "Browser"} · {session.os || "OS"}
                       </span>
+
+                      {/* Location */}
+                      {(session.city || session.country) && (
+                        <span
+                          style={{
+                            fontSize: "0.74rem",
+                            background: "rgba(16,185,129,0.12)",
+                            color: "#34d399",
+                            padding: "2px 8px",
+                            borderRadius: 6,
+                            border: "1px solid rgba(16,185,129,0.25)",
+                          }}
+                        >
+                          📍 {[session.city, session.region, session.country].filter(Boolean).join(", ")}
+                        </span>
+                      )}
+
+                      {/* UTM / Language */}
+                      {session.utmSource && (
+                        <span
+                          style={{
+                            fontSize: "0.72rem",
+                            background: "rgba(139,92,246,0.15)",
+                            color: "#c4b5fd",
+                            padding: "2px 8px",
+                            borderRadius: 6,
+                          }}
+                        >
+                          UTM: {session.utmSource}{session.utmCampaign ? ` / ${session.utmCampaign}` : ""}
+                        </span>
+                      )}
 
                       {/* Referrer */}
                       {session.referrer && (
@@ -786,6 +866,31 @@ export default function AdminAnalyticsView() {
                     {new Date(selectedSession.firstSeen).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                   </div>
                 </div>
+
+                <div style={{ background: "#10121a", padding: "12px 16px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.06)" }}>
+                  <div style={{ fontSize: "0.72rem", color: "rgba(255,255,255,0.4)" }}>Locatie</div>
+                  <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#34d399", marginTop: 4 }}>
+                    {selectedSession.city || selectedSession.country
+                      ? [selectedSession.city, selectedSession.region, selectedSession.country].filter(Boolean).join(", ")
+                      : "Onbekend (lokaal)"}
+                  </div>
+                </div>
+
+                <div style={{ background: "#10121a", padding: "12px 16px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.06)" }}>
+                  <div style={{ fontSize: "0.72rem", color: "rgba(255,255,255,0.4)" }}>Taal &amp; Scherm</div>
+                  <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#fff", marginTop: 4 }}>
+                    {[selectedSession.language, selectedSession.screenSize, selectedSession.timezone].filter(Boolean).join(" · ") || "—"}
+                  </div>
+                </div>
+
+                {(selectedSession.utmSource || selectedSession.utmMedium || selectedSession.utmCampaign) && (
+                  <div style={{ background: "#10121a", padding: "12px 16px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.06)" }}>
+                    <div style={{ fontSize: "0.72rem", color: "rgba(255,255,255,0.4)" }}>Campagne (UTM)</div>
+                    <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#c4b5fd", marginTop: 4 }}>
+                      {[selectedSession.utmSource, selectedSession.utmMedium, selectedSession.utmCampaign].filter(Boolean).join(" / ")}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Sequential Page Views Timeline */}

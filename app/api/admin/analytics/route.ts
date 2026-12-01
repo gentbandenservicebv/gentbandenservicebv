@@ -127,6 +127,20 @@ export async function GET(req: NextRequest) {
       count: b._count.browser,
     }));
 
+    // 7b. Location breakdown (top cities & countries)
+    const cityGroup = await prisma.visitorSession.groupBy({
+      by: ["city", "country"],
+      where: { lastSeen: { gte: startDate }, city: { not: null } },
+      _count: { city: true },
+      orderBy: { _count: { city: "desc" } },
+      take: 8,
+    });
+
+    const cityStats = cityGroup.map((c) => ({
+      name: c.country ? `${c.city} (${c.country})` : c.city || "Onbekend",
+      count: c._count.city,
+    }));
+
     // 8. Recent Visitor Sessions with full PageView breadcrumbs
     const recentSessions = await prisma.visitorSession.findMany({
       where: { lastSeen: { gte: startDate } },
@@ -155,6 +169,7 @@ export async function GET(req: NextRequest) {
       topPages,
       deviceStats,
       browserStats,
+      cityStats,
       recentSessions,
     });
   } catch (error) {
