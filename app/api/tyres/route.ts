@@ -36,6 +36,7 @@ export async function GET(req: NextRequest) {
   const priceMax       = searchParams.get("priceMax");
   const inStock        = searchParams.get("inStock");
   const featuredOnly   = searchParams.get("featured");
+  const includeNoImage = searchParams.get("includeNoImage") === "1";
 
   const widthStr       = searchParams.get("width");
   const profileStr     = searchParams.get("profile") || searchParams.get("aspectRatio");
@@ -63,6 +64,7 @@ export async function GET(req: NextRequest) {
   const tyres = await prisma.tyre.findMany({
     where: {
       active: true,
+      ...(!includeNoImage && { images: { some: {} } }),
       ...(seasonEnum && { season: seasonEnum }),
       ...(conditionEnum && { condition: conditionEnum }),
       ...(brand      && { brand: { equals: brand, mode: "insensitive" } }),

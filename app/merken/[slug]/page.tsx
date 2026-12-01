@@ -293,7 +293,7 @@ async function fetchBrandTyres(brandName: string) {
   try {
     const [tyreFetch, aggregate, seasonGroup] = await Promise.all([
       prisma.tyre.findMany({
-        where: { brand: brandName, active: true, stock: { gt: 0 } },
+        where: { brand: brandName, active: true, stock: { gt: 0 }, images: { some: {} } },
         select: {
           id: true,
           slug: true,
@@ -311,7 +311,7 @@ async function fetchBrandTyres(brandName: string) {
         take: 6,
       }),
       prisma.tyre.aggregate({
-        where: { brand: brandName, active: true, stock: { gt: 0 } },
+        where: { brand: brandName, active: true, stock: { gt: 0 }, images: { some: {} } },
         _count: { id: true },
         _min: { price: true },
       }),

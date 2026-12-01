@@ -130,7 +130,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const tyres = await prisma.tyre.findMany({
-      where: { active: true },
+      where: { active: true, images: { some: {} } },
       select: {
         id: true,
         slug: true,

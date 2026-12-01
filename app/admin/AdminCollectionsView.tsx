@@ -138,7 +138,7 @@ export default function AdminCollectionsView() {
       setLoading(true);
       const [colsRes, tyresRes] = await Promise.all([
         fetch("/api/collections?all=1"),
-        fetch("/api/tyres"),
+        fetch("/api/tyres?includeNoImage=1"),
       ]);
       if (colsRes.ok) {
         const data = await colsRes.json();

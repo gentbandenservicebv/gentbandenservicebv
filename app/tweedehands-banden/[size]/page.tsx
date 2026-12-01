@@ -109,6 +109,7 @@ export default async function TweedehandsBandenMaatPage({ params }: PageProps) {
       width,
       aspectRatio,
       diameter,
+      images: { some: {} },
     },
     include: {
       images: {
@@ -127,6 +128,7 @@ export default async function TweedehandsBandenMaatPage({ params }: PageProps) {
         width,
         aspectRatio,
         diameter,
+        images: { some: {} },
       },
       include: {
         images: {

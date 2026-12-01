@@ -168,9 +168,10 @@ interface TyreCardProps {
   onAddToCart: (tyre: Tyre) => void;
   deliveryTimeText?: string;
   inStockText?: string;
+  priority?: boolean;
 }
 
-function TyreCard({ tyre, isFav, onToggleFav, onAddToCart, deliveryTimeText, inStockText }: TyreCardProps) {
+function TyreCard({ tyre, isFav, onToggleFav, onAddToCart, deliveryTimeText, inStockText, priority = false }: TyreCardProps) {
   const [added, setAdded] = useState(false);
   const [imgError, setImgError] = useState(false);
   const primaryImg = tyre.images.find((i) => i.isPrimary) ?? tyre.images[0];
@@ -201,6 +202,9 @@ function TyreCard({ tyre, isFav, onToggleFav, onAddToCart, deliveryTimeText, inS
             alt={`${tyre.brand} ${tyre.model}`}
             fill
             unoptimized
+            priority={priority}
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             style={{ objectFit: "cover" }}
             onError={() => setImgError(true)}
@@ -236,6 +240,8 @@ function TyreCard({ tyre, isFav, onToggleFav, onAddToCart, deliveryTimeText, inS
               <img
                 src={brandLogos[tyre.brand]}
                 alt={tyre.brand}
+                width={90}
+                height={24}
                 className="tyre-card__brand-logo"
                 loading="lazy"
               />
@@ -1365,8 +1371,10 @@ export default function BandenCatalogContent({ initialTyres = [] }: { initialTyr
   const router = useRouter();
   const [allTyres, setAllTyres] = useState<Tyre[]>(initialTyres);
   const [tyres, setTyres] = useState<Tyre[]>(initialTyres);
-  const [featuredTyres, setFeaturedTyres] = useState<Tyre[]>([]);
-  const [featuredLoading, setFeaturedLoading] = useState(true);
+  const [featuredTyres, setFeaturedTyres] = useState<Tyre[]>(() =>
+    initialTyres.filter((t) => t.featured)
+  );
+  const [featuredLoading, setFeaturedLoading] = useState(initialTyres.length === 0);
   const [loading, setLoading] = useState(initialTyres.length === 0);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -1567,13 +1575,15 @@ export default function BandenCatalogContent({ initialTyres = [] }: { initialTyr
     };
   }, [sidebarOpen]);
 
-  /* Fetch all tyres once for sidebar option lists */
+  /* Fetch all tyres once for sidebar option lists (only if not provided by SSR) */
   useEffect(() => {
+    if (initialTyres.length > 0) return;
     fetch("/api/tyres").then((r) => r.json()).then(setAllTyres).catch(() => { });
-  }, []);
+  }, [initialTyres.length]);
 
-  /* Fetch featured (uitgelicht) tyres once */
+  /* Fetch featured (uitgelicht) tyres once (only if not provided by SSR) */
   useEffect(() => {
+    if (initialTyres.length > 0) return;
     setFeaturedLoading(true);
     fetch("/api/tyres?featured=true")
       .then((r) => r.json())
@@ -1582,7 +1592,7 @@ export default function BandenCatalogContent({ initialTyres = [] }: { initialTyr
       })
       .catch(() => { })
       .finally(() => setFeaturedLoading(false));
-  }, []);
+  }, [initialTyres.length]);
 
   /* Fetch filtered tyres */
   const fetchTyres = useCallback(async () => {
@@ -1726,10 +1736,11 @@ export default function BandenCatalogContent({ initialTyres = [] }: { initialTyr
               {featuredLoading ? (
                 [...Array(6)].map((_, i) => <FeaturedTyreSkeleton key={i} />)
               ) : (
-                featuredTyres.map((tyre) => {
+                featuredTyres.map((tyre, idx) => {
                   const primaryImg = tyre.images.find((i) => i.isPrimary) ?? tyre.images[0];
                   const isNew = tyre.condition === "NEW";
                   const seasonLabel: Record<string, string> = { SUMMER: "Zomer", WINTER: "Winter", ALL_SEASON: "All-season" };
+                  const isLcpCandidate = idx < 2;
                   return (
                     <Link
                       key={tyre.id}
@@ -1738,7 +1749,17 @@ export default function BandenCatalogContent({ initialTyres = [] }: { initialTyr
                     >
                       <div className="bc-feat-card__img">
                         {primaryImg ? (
-                          <Image src={primaryImg.url} alt={`${tyre.brand} ${tyre.model}`} fill unoptimized sizes="180px" style={{ objectFit: "cover" }} />
+                          <Image
+                            src={primaryImg.url}
+                            alt={`${tyre.brand} ${tyre.model}`}
+                            fill
+                            unoptimized
+                            priority={isLcpCandidate}
+                            loading={isLcpCandidate ? "eager" : "lazy"}
+                            fetchPriority={idx === 0 ? "high" : "auto"}
+                            sizes="180px"
+                            style={{ objectFit: "cover" }}
+                          />
                         ) : (
                           <div className="bc-feat-card__img-placeholder">
                             <svg width="40" height="40" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="46" fill="#1e293b" stroke="#334155" strokeWidth="1.5" /><circle cx="50" cy="50" r="30" stroke="#475569" strokeWidth="10" fill="none" /><circle cx="50" cy="50" r="12" fill="#1e293b" stroke="#475569" strokeWidth="1.5" /></svg>
@@ -1950,13 +1971,14 @@ export default function BandenCatalogContent({ initialTyres = [] }: { initialTyr
               ) : (
                 <>
                   <div className="bc-grid">
-                    {paginatedTyres.map((tyre) => (
+                    {paginatedTyres.map((tyre, idx) => (
                       <TyreCard
                         key={tyre.id}
                         tyre={tyre}
                         isFav={favorites.includes(tyre.id)}
                         onToggleFav={handleToggleFav}
                         onAddToCart={handleAddToCart}
+                        priority={idx < 2 && featuredTyres.length === 0}
                         deliveryTimeText={deliveryTimeText}
                         inStockText={inStockText}
                       />

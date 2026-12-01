@@ -58,7 +58,7 @@ export default function CookieConsent() {
   if (!mounted || !visible) return null;
 
   return (
-    <aside
+    <div
       className="cookie-bar"
       role="dialog"
       aria-label="Cookie-instellingen"
@@ -105,6 +105,6 @@ export default function CookieConsent() {
           </svg>
         </button>
       </div>
-    </aside>
+    </div>
   );
 }
