@@ -180,7 +180,7 @@ export async function GET(req: NextRequest) {
     include: {
       user: { select: { name: true, email: true } },
     },
-    orderBy: { dateTime: "asc" },
+    orderBy: { dateTime: "desc" },
   });
 
   return NextResponse.json(appointments);

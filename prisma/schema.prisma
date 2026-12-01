@@ -300,6 +300,15 @@ model VisitorSession {
   device         String? // Desktop / Mobile / Tablet
   browser        String?
   os             String?
+  country        String?
+  region         String?
+  city           String?
+  language       String?
+  timezone       String?
+  screenSize     String?
+  utmSource      String?
+  utmMedium      String?
+  utmCampaign    String?
   referrer       String?
   entryPath      String
   exitPath       String?

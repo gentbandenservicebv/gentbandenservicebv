@@ -17,6 +17,12 @@ export async function POST(req: NextRequest) {
       duration = 0, // seconds spent on previous page or heartbeat
       isHeartbeat = false,
       previousPath = "",
+      language = "",
+      timezone = "",
+      screenSize = "",
+      utmSource = "",
+      utmMedium = "",
+      utmCampaign = "",
     } = body;
 
     // Ignore tracker calls for internal API routes or static files if any slipped through
@@ -48,6 +54,32 @@ export async function POST(req: NextRequest) {
       null;
 
     const { device, browser, os } = parseUserAgent(userAgent);
+
+    // 2b. Geolocation from Vercel / Cloudflare edge headers (no popup needed)
+    const country =
+      req.headers.get("x-vercel-ip-country") ||
+      req.headers.get("cf-ipcountry") ||
+      null;
+    const region = req.headers.get("x-vercel-ip-country-region") || null;
+    const rawCity =
+      req.headers.get("x-vercel-ip-city") ||
+      req.headers.get("cf-ipcity") ||
+      null;
+    let city: string | null = rawCity;
+    if (rawCity) {
+      try {
+        city = decodeURIComponent(rawCity);
+      } catch {
+        city = rawCity;
+      }
+    }
+
+    const cleanLang = typeof language === "string" && language.trim() ? language.trim().slice(0, 32) : null;
+    const cleanTz = typeof timezone === "string" && timezone.trim() ? timezone.trim().slice(0, 64) : null;
+    const cleanScreen = typeof screenSize === "string" && screenSize.trim() ? screenSize.trim().slice(0, 32) : null;
+    const cleanUtmSource = typeof utmSource === "string" && utmSource.trim() ? utmSource.trim().slice(0, 100) : null;
+    const cleanUtmMedium = typeof utmMedium === "string" && utmMedium.trim() ? utmMedium.trim().slice(0, 100) : null;
+    const cleanUtmCampaign = typeof utmCampaign === "string" && utmCampaign.trim() ? utmCampaign.trim().slice(0, 120) : null;
 
     // 3. Optional user session resolution
     let userId: string | null = null;
@@ -127,6 +159,15 @@ export async function POST(req: NextRequest) {
           device,
           browser,
           os,
+          country,
+          region,
+          city,
+          language: cleanLang,
+          timezone: cleanTz,
+          screenSize: cleanScreen,
+          utmSource: cleanUtmSource,
+          utmMedium: cleanUtmMedium,
+          utmCampaign: cleanUtmCampaign,
           referrer: referrer ? referrer.slice(0, 500) : null,
           entryPath: path,
           exitPath: path,
@@ -141,6 +182,15 @@ export async function POST(req: NextRequest) {
           pageViewsCount: { increment: 1 },
           ...(durationSec > 0 ? { duration: { increment: durationSec } } : {}),
           ...(userId ? { userId } : {}),
+          ...(country ? { country } : {}),
+          ...(region ? { region } : {}),
+          ...(city ? { city } : {}),
+          ...(cleanLang ? { language: cleanLang } : {}),
+          ...(cleanTz ? { timezone: cleanTz } : {}),
+          ...(cleanScreen ? { screenSize: cleanScreen } : {}),
+          ...(cleanUtmSource ? { utmSource: cleanUtmSource } : {}),
+          ...(cleanUtmMedium ? { utmMedium: cleanUtmMedium } : {}),
+          ...(cleanUtmCampaign ? { utmCampaign: cleanUtmCampaign } : {}),
         },
       });
 

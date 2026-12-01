@@ -12,6 +12,7 @@ import AdminAnalyticsView from "./AdminAnalyticsView";
 import AdminSettingsView from "./AdminSettingsView";
 import AdminCollectionsView from "./AdminCollectionsView";
 import AdminReviewsView from "./AdminReviewsView";
+import AdminUsersView from "./AdminUsersView";
 import RichTextEditor from "@/app/components/RichTextEditor";
 import "./admin.css";
 import { WARRANTY_PRESETS, parseWarrantyFromNotes } from "@/lib/warranty";
@@ -352,7 +353,7 @@ export default function AdminPage() {
   const [imageActionLoading, setImageActionLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "tyres" | "collections" | "orders" | "appointments" | "secondhand" | "invoices" | "reviews" | "analytics" | "settings">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "tyres" | "collections" | "orders" | "appointments" | "secondhand" | "invoices" | "reviews" | "users" | "analytics" | "settings">("dashboard");
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   // Invoices state
   const [invoices, setInvoices] = useState<InvoiceEntry[]>([]);
@@ -1690,6 +1691,7 @@ export default function AdminPage() {
               {activeTab === "secondhand" && "2de hands"}
               {activeTab === "invoices" && "Facturen"}
               {activeTab === "reviews" && "Klantbeoordelingen"}
+              {activeTab === "users" && "Gebruikers"}
               {activeTab === "analytics" && "Statistieken"}
               {activeTab === "settings" && "Instellingen"}
             </span>
@@ -1820,6 +1822,13 @@ export default function AdminPage() {
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
             Reviews
+          </button>
+          <button
+            className={`admin-nav__item${activeTab === "users" ? " admin-nav__item--active" : ""}`}
+            onClick={() => { setActiveTab("users"); setIsMobileNavOpen(false); }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Gebruikers
           </button>
           <button
             className={`admin-nav__item${activeTab === "analytics" ? " admin-nav__item--active" : ""}`}
@@ -4017,9 +4026,9 @@ export default function AdminPage() {
             return true;
           });
 
-          // Sorted chronologically
+          // Sorted newest first
           const sortedAppointments = [...filteredAppointments].sort(
-            (a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime()
+            (a, b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()
           );
 
           // Group by Day for Agenda view
@@ -4306,6 +4315,9 @@ export default function AdminPage() {
                   {Object.entries(groupedByDay).map(([dayKey, group]) => {
                     const isToday = group.date.toDateString() === now.toDateString();
                     const isTomorrow = group.date.toDateString() === new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toDateString();
+                    const isPastDay =
+                      new Date(group.date.getFullYear(), group.date.getMonth(), group.date.getDate()).getTime() <
+                      new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
                     const dayTitle = isToday
                       ? "Vandaag"
                       : isTomorrow
@@ -4335,7 +4347,7 @@ export default function AdminPage() {
                                 <strong style={{ fontSize: "0.95rem", color: isToday ? "#f59e0b" : "#ffffff", textTransform: "capitalize" }}>
                                   {dayTitle}
                                 </strong>
-                                {(isToday || isTomorrow) && (
+                                {(isToday || isTomorrow || isPastDay) && (
                                   <span
                                     style={{
                                       fontSize: 10,
@@ -4343,11 +4355,11 @@ export default function AdminPage() {
                                       borderRadius: 4,
                                       fontWeight: 800,
                                       textTransform: "uppercase",
-                                      background: isToday ? "#f59e0b" : "#016eb9",
-                                      color: "#fff",
+                                      background: isToday ? "#f59e0b" : isTomorrow ? "#016eb9" : "rgba(239, 68, 68, 0.22)",
+                                      color: isPastDay ? "#fca5a5" : "#fff",
                                     }}
                                   >
-                                    {isToday ? "VANDAAG" : "MORGEN"}
+                                    {isToday ? "VANDAAG" : isTomorrow ? "MORGEN" : "VERLOPEN"}
                                   </span>
                                 )}
                               </div>
@@ -4369,6 +4381,8 @@ export default function AdminPage() {
                             const typeConf = APPT_TYPE_CONFIG[a.type] ?? { label: a.type, duration: "ca. 30 min", icon: "🔧" };
                             const isExpanded = expandedAppt === a.id;
                             const apptDate = new Date(a.dateTime);
+                            const isExpired = apptDate.getTime() < now.getTime();
+                            const isUpcoming = !isExpired && a.status !== "CANCELLED" && a.status !== "COMPLETED";
 
                             // Clean phone for WhatsApp
                             const rawPhone = phone || "";
@@ -4384,6 +4398,7 @@ export default function AdminPage() {
                                 className={`admin-appt-card admin-appt-card--${a.status.toLowerCase()}${isToday ? " admin-appt-card--today" : ""}`}
                                 style={{
                                   border: isExpanded ? "1px solid #016eb9" : undefined,
+                                  opacity: isExpired ? 0.72 : 1,
                                 }}
                               >
                                 <div
@@ -4428,6 +4443,35 @@ export default function AdminPage() {
                                       <span className={`admin-badge ${sc.cls}`} style={{ fontSize: 11, padding: "2px 9px", fontWeight: 700 }}>
                                         {sc.label}
                                       </span>
+                                      {isExpired ? (
+                                        <span
+                                          style={{
+                                            fontSize: 10,
+                                            padding: "2px 8px",
+                                            borderRadius: 20,
+                                            fontWeight: 700,
+                                            background: "rgba(239, 68, 68, 0.16)",
+                                            color: "#fca5a5",
+                                            border: "1px solid rgba(239, 68, 68, 0.3)",
+                                          }}
+                                        >
+                                          Verlopen
+                                        </span>
+                                      ) : isUpcoming ? (
+                                        <span
+                                          style={{
+                                            fontSize: 10,
+                                            padding: "2px 8px",
+                                            borderRadius: 20,
+                                            fontWeight: 700,
+                                            background: "rgba(16, 185, 129, 0.16)",
+                                            color: "#34d399",
+                                            border: "1px solid rgba(16, 185, 129, 0.3)",
+                                          }}
+                                        >
+                                          Aankomend
+                                        </span>
+                                      ) : null}
 
                                       {/* Vehicle License Plate Badge */}
                                       {a.vehicleInfo && (
@@ -4639,6 +4683,8 @@ export default function AdminPage() {
                         const typeConf = APPT_TYPE_CONFIG[a.type] ?? { label: a.type, duration: "ca. 30 min", icon: "🔧" };
                         const apptDate = new Date(a.dateTime);
                         const isToday = apptDate.toDateString() === now.toDateString();
+                        const isExpired = apptDate.getTime() < now.getTime();
+                        const isUpcoming = !isExpired && a.status !== "CANCELLED" && a.status !== "COMPLETED";
                         const isExpanded = expandedAppt === a.id;
 
                         const rawPhone = phone || "";
@@ -4651,11 +4697,15 @@ export default function AdminPage() {
                         return (
                           <React.Fragment key={a.id}>
                             <tr
-                              style={{ cursor: "pointer", background: isExpanded ? "rgba(1,110,185,0.08)" : undefined }}
+                              style={{
+                                cursor: "pointer",
+                                background: isExpanded ? "rgba(1,110,185,0.08)" : undefined,
+                                opacity: isExpired ? 0.72 : 1,
+                              }}
                               onClick={() => setExpandedAppt(isExpanded ? null : a.id)}
                             >
                               <td>
-                                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                                   <strong style={{ fontSize: "0.95rem", color: isToday ? "#f59e0b" : "#fff" }}>
                                     {apptDate.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}
                                   </strong>
@@ -4664,6 +4714,15 @@ export default function AdminPage() {
                                       VANDAAG
                                     </span>
                                   )}
+                                  {isExpired ? (
+                                    <span style={{ fontSize: 9, background: "rgba(239, 68, 68, 0.18)", color: "#fca5a5", border: "1px solid rgba(239, 68, 68, 0.3)", padding: "1px 6px", borderRadius: 4, fontWeight: 700 }}>
+                                      VERLOPEN
+                                    </span>
+                                  ) : isUpcoming ? (
+                                    <span style={{ fontSize: 9, background: "rgba(16, 185, 129, 0.18)", color: "#34d399", border: "1px solid rgba(16, 185, 129, 0.3)", padding: "1px 6px", borderRadius: 4, fontWeight: 700 }}>
+                                      AANKOMEND
+                                    </span>
+                                  ) : null}
                                 </div>
                                 <div style={{ fontSize: "0.75rem", color: "rgba(255,255,255,0.45)", marginTop: 2 }}>
                                   {apptDate.toLocaleDateString("nl-BE", { weekday: "short", day: "numeric", month: "short" })}
@@ -7844,6 +7903,9 @@ export default function AdminPage() {
 
         {/* ── REVIEWS TAB ──────────────────────────────────── */}
         {activeTab === "reviews" && <AdminReviewsView />}
+
+        {/* ── USERS TAB ────────────────────────────────────── */}
+        {activeTab === "users" && <AdminUsersView />}
 
         {/* ── ANALYTICS & COOKIE TRACKING TAB ────────────── */}
         {activeTab === "analytics" && <AdminAnalyticsView />}
