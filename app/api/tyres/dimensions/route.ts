@@ -18,7 +18,7 @@ function parseDimensionsFromSize(sizeStr?: string | null) {
 export async function GET() {
   try {
     const tyres = await prisma.tyre.findMany({
-      where: { active: true },
+      where: { active: true, images: { some: {} } },
       select: {
         size: true,
         width: true,

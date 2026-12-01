@@ -125,7 +125,7 @@ export async function GET(): Promise<Response> {
   await connection();
 
   const tyres = await prisma.tyre.findMany({
-    where: { active: true },
+    where: { active: true, images: { some: {} } },
     select: {
       id: true,
       slug: true,

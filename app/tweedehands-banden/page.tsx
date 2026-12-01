@@ -57,6 +57,7 @@ export default async function TweedehandsBandenHubPage() {
     where: {
       active: true,
       condition: "USED",
+      images: { some: {} },
     },
     include: {
       images: {

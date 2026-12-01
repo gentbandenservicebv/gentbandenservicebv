@@ -632,7 +632,7 @@ export default function AdminPage() {
 
   const fetchTyres = useCallback(async () => {
     try {
-      const res = await fetch("/api/tyres");
+      const res = await fetch("/api/tyres?includeNoImage=1");
       if (res.ok) {
         const data = await res.json();
         setTyres(data);
@@ -655,7 +655,7 @@ export default function AdminPage() {
     }
     if (session && isAdmin) {
       let isMounted = true;
-      fetch("/api/tyres")
+      fetch("/api/tyres?includeNoImage=1")
         .then((r) => (r.ok ? r.json() : []))
         .then((data) => {
           if (isMounted) {
