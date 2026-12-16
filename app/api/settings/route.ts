@@ -54,6 +54,8 @@ export async function GET(req: NextRequest) {
       montage_discount_sync_banner: settings.montage_discount_sync_banner,
       tpms_sensor_price: settings.tpms_sensor_price,
       tpms_programming_price: settings.tpms_programming_price,
+      repair_outside_price: settings.repair_outside_price,
+      repair_inside_price: settings.repair_inside_price,
     });
   }
 

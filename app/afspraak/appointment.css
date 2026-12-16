@@ -4,7 +4,7 @@
 
 /* ─── Hero Header & Fixed Navbar Clearance ──────────────────────────────── */
 .page-hero {
-  padding: 135px 0 50px;
+  padding: calc(var(--nav-height, 72px) + 24px) 0 50px;
   position: relative;
   overflow: hidden;
   background-color: var(--dark);
@@ -113,7 +113,7 @@
 
 @media (max-width: 640px) {
   .page-hero {
-    padding: 105px 0 32px;
+    padding: calc(var(--nav-height, 72px) + 18px) 0 32px;
   }
 
   .page-hero .display-1 {
@@ -1965,7 +1965,7 @@
 @media (max-width: 680px) {
   /* ─── Hero Header & Wrapper ────────────────────────────────────────────── */
   .page-hero {
-    padding: 95px 16px 28px;
+    padding: calc(var(--nav-height, 72px) + 14px) 16px 28px;
   }
 
   .page-hero .display-1 {

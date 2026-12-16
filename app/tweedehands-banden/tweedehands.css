@@ -13,13 +13,13 @@
   position: relative;
   background: #0f1117;
   color: #ffffff;
-  padding: 130px 0 50px;
+  padding: calc(var(--nav-height, 72px) + 24px) 0 50px;
   overflow: hidden;
 }
 
 @media (max-width: 768px) {
   .th-hero {
-    padding: 110px 0 40px;
+    padding: calc(var(--nav-height, 72px) + 16px) 0 40px;
   }
 }
 

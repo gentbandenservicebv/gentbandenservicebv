@@ -1,6 +1,6 @@
 /* ─── Contact Page Styling ─────────────────────────────────────── */
 .page-hero {
-  padding: 135px 0 50px;
+  padding: calc(var(--nav-height, 72px) + 24px) 0 50px;
   position: relative;
   overflow: hidden;
   background-color: var(--dark);
@@ -27,7 +27,7 @@
 
 @media (max-width: 768px) {
   .page-hero {
-    padding: 100px 0 32px;
+    padding: calc(var(--nav-height, 72px) + 16px) 0 32px;
   }
 
   .contact-layout {

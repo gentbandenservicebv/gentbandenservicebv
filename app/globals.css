@@ -37,6 +37,7 @@
   --shadow-primary: 0 4px 20px rgba(1, 110, 185, 0.35);
 
   /* ─── Spacing ──────────────────────────────────────────────── */
+  --nav-height: 72px;
   --container: 1280px;
   --radius-sm: 6px;
   --radius: 10px;
@@ -672,7 +673,7 @@ select.form-input {
 
 /* ─── Page Hero Shared Styles (clears fixed header) ────────── */
 .page-hero {
-  padding: 140px 0 55px;
+  padding: calc(var(--nav-height, 72px) + 24px) 0 55px;
   position: relative;
   overflow: hidden;
   background-color: var(--dark);
@@ -720,7 +721,7 @@ select.form-input {
 
 @media (max-width: 768px) {
   .page-hero {
-    padding: 125px 0 40px;
+    padding: calc(var(--nav-height, 72px) + 16px) 0 40px;
   }
 }
 

@@ -787,6 +787,44 @@ export default function AdminSettingsView() {
                 </div>
                 <span className="admin-settings-hint">Klonen, activeren of opnieuw inleren van bestaande of eigen sensoren.</span>
               </div>
+
+              {/* Repair Outside Price */}
+              <div className="admin-settings-field">
+                <label className="admin-settings-label">
+                  Bandenreparatie langs buiten (prop, per band)
+                </label>
+                <div className="admin-settings-input-wrap">
+                  <span className="admin-settings-prefix">€</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={settings.repair_outside_price}
+                    onChange={(e) => handleChange("repair_outside_price", e.target.value)}
+                    className="admin-settings-input"
+                  />
+                </div>
+                <span className="admin-settings-hint">Snelle herstelling langs de buitenzijde (standaard €20,00).</span>
+              </div>
+
+              {/* Repair Inside Price */}
+              <div className="admin-settings-field">
+                <label className="admin-settings-label">
+                  Bandenreparatie langs binnen (vulcanisatie, per band)
+                </label>
+                <div className="admin-settings-input-wrap">
+                  <span className="admin-settings-prefix">€</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={settings.repair_inside_price}
+                    onChange={(e) => handleChange("repair_inside_price", e.target.value)}
+                    className="admin-settings-input"
+                  />
+                </div>
+                <span className="admin-settings-hint">Demonteren, inwendige karkascontrole &amp; paddenstoel-plug (standaard €30,00).</span>
+              </div>
             </div>
 
             {/* Korting / Actie (Montage, Banden of Beide) */}

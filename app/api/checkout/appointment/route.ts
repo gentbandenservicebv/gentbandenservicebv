@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
       payTires = true,
       withMontage = true,
       tpmsMode,
+      repairType,
     } = body;
 
     if (!appointmentData || !appointmentData.dateTime) {
@@ -139,6 +140,27 @@ export async function POST(req: NextRequest) {
                 : `Nieuwe TPMS-sensor inclusief montage en programmeren voor ${qtyNum} wiel(en) bij Gent Bandenservice BV`,
             },
             unit_amount: tpmsUnitCents,
+          },
+          quantity: qtyNum,
+        });
+      } else if (appointmentData.type === "REPAIR") {
+        const isInside = repairType === "inside";
+        const repairUnitPrice = isInside
+          ? parseFloat(siteSettings.repair_inside_price || "30.00") || 30.0
+          : parseFloat(siteSettings.repair_outside_price || "20.00") || 20.0;
+        const repairUnitCents = Math.round(repairUnitPrice * 100);
+        lineItems.push({
+          price_data: {
+            currency: "eur",
+            product_data: {
+              name: isInside
+                ? "Bandenreparatie langs binnen (paddenstoel-vulcanisatie)"
+                : "Bandenreparatie langs buiten (prop)",
+              description: isInside
+                ? `Inwendige bandenherstelling incl. demontage & karkascontrole voor ${qtyNum} band(en) bij Gent Bandenservice BV`
+                : `Snelle uitwendige bandenherstelling met prop voor ${qtyNum} band(en) bij Gent Bandenservice BV`,
+            },
+            unit_amount: repairUnitCents,
           },
           quantity: qtyNum,
         });
