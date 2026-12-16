@@ -52,6 +52,8 @@ export async function GET(req: NextRequest) {
       montage_discount_target: settings.montage_discount_target,
       montage_discount_condition: settings.montage_discount_condition,
       montage_discount_sync_banner: settings.montage_discount_sync_banner,
+      tpms_sensor_price: settings.tpms_sensor_price,
+      tpms_programming_price: settings.tpms_programming_price,
     });
   }
 

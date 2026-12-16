@@ -17,6 +17,7 @@ export async function POST(req: NextRequest) {
       quantity = 4,
       payTires = true,
       withMontage = true,
+      tpmsMode,
     } = body;
 
     if (!appointmentData || !appointmentData.dateTime) {
@@ -118,26 +119,49 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. Montage & balancering — dynamic price per tyre size + quantity discount from admin settings
+    // 2. Montage & balancering OR TPMS sensor service — authoritative price from admin settings
     if (withMontage) {
-      const baseMontagePrice = getMontagePriceForTyre(dbTyreForMontage, siteSettings);
-      const montageUnitPrice = applyMontageDiscount(baseMontagePrice, eligibleCount, siteSettings, dbTyreForMontage.condition);
-      const montageUnitCents = Math.round(montageUnitPrice * 100);
-      const inchLabel = dbTyreForMontage.diameter ? ` (${dbTyreForMontage.diameter}")` : "";
-      const discountLabel = discountInfo.appliedToMontage ? ` · -${discountInfo.percent}% korting` : "";
-      lineItems.push({
-        price_data: {
-          currency: "eur",
-          product_data: {
-            name: `Montage & Balancering${inchLabel}${discountLabel} (Werkplaats Gent)`,
-            description: discountInfo.appliedToMontage
-              ? `Montage, balanceren en nieuwe ventielen voor ${qtyNum} banden (inclusief ${discountInfo.percent}% korting vanaf ${discountInfo.minTyres} banden)`
-              : `Montage, balanceren en nieuwe ventielen voor ${qtyNum} banden bij Gent Bandenservice BV`,
+      if (appointmentData.type === "TPMS") {
+        const isProgramOnly = tpmsMode === "program";
+        const tpmsUnitPrice = isProgramOnly
+          ? parseFloat(siteSettings.tpms_programming_price || "25.00") || 25.0
+          : parseFloat(siteSettings.tpms_sensor_price || "49.99") || 49.99;
+        const tpmsUnitCents = Math.round(tpmsUnitPrice * 100);
+        lineItems.push({
+          price_data: {
+            currency: "eur",
+            product_data: {
+              name: isProgramOnly
+                ? "TPMS-sensor programmeren / inleren (Autel MaxiTPMS)"
+                : "TPMS-sensor vervangen & programmeren (Autel MaxiTPMS)",
+              description: isProgramOnly
+                ? `Programmeren, klonen of inleren van ${qtyNum} TPMS-sensor(en) bij Gent Bandenservice BV`
+                : `Nieuwe TPMS-sensor inclusief montage en programmeren voor ${qtyNum} wiel(en) bij Gent Bandenservice BV`,
+            },
+            unit_amount: tpmsUnitCents,
           },
-          unit_amount: montageUnitCents,
-        },
-        quantity: qtyNum,
-      });
+          quantity: qtyNum,
+        });
+      } else {
+        const baseMontagePrice = getMontagePriceForTyre(dbTyreForMontage, siteSettings);
+        const montageUnitPrice = applyMontageDiscount(baseMontagePrice, eligibleCount, siteSettings, dbTyreForMontage.condition);
+        const montageUnitCents = Math.round(montageUnitPrice * 100);
+        const inchLabel = dbTyreForMontage.diameter ? ` (${dbTyreForMontage.diameter}")` : "";
+        const discountLabel = discountInfo.appliedToMontage ? ` · -${discountInfo.percent}% korting` : "";
+        lineItems.push({
+          price_data: {
+            currency: "eur",
+            product_data: {
+              name: `Montage & Balancering${inchLabel}${discountLabel} (Werkplaats Gent)`,
+              description: discountInfo.appliedToMontage
+                ? `Montage, balanceren en nieuwe ventielen voor ${qtyNum} banden (inclusief ${discountInfo.percent}% korting vanaf ${discountInfo.minTyres} banden)`
+                : `Montage, balanceren en nieuwe ventielen voor ${qtyNum} banden bij Gent Bandenservice BV`,
+            },
+            unit_amount: montageUnitCents,
+          },
+          quantity: qtyNum,
+        });
+      }
     }
 
     if (lineItems.length === 0) {

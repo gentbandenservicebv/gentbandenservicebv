@@ -195,6 +195,7 @@ const APPT_TYPE_LABELS: Record<string, string> = {
   FITTING: "Banden monteren & balanceren",
   REPAIR: "Bandenreparatie",
   INSPECTION: "Inspectie & Seizoenswissel",
+  TPMS: "TPMS-sensor (MaxiTPMS)",
   OTHER: "Andere service / Advies",
 };
 
@@ -202,6 +203,7 @@ const APPT_TYPE_CONFIG: Record<string, { label: string; duration: string; icon: 
   FITTING: { label: "Banden monteren & balanceren", duration: "ca. 45 min", icon: "🛞", badgeCls: "admin-badge--processing" },
   REPAIR: { label: "Bandenreparatie", duration: "ca. 30 min", icon: "🔧", badgeCls: "admin-badge--used" },
   INSPECTION: { label: "Inspectie & Seizoenswissel", duration: "ca. 30 min", icon: "🔍", badgeCls: "admin-badge--new" },
+  TPMS: { label: "TPMS-sensor (MaxiTPMS)", duration: "ca. 30 min", icon: "📡", badgeCls: "admin-badge--processing" },
   OTHER: { label: "Andere service / Advies", duration: "ca. 30 min", icon: "💬", badgeCls: "admin-badge--new" },
 };
 
@@ -501,7 +503,7 @@ export default function AdminPage() {
     guestName: string;
     guestEmail: string;
     guestPhone: string;
-    type: "FITTING" | "REPAIR" | "INSPECTION" | "OTHER";
+    type: "FITTING" | "REPAIR" | "INSPECTION" | "TPMS" | "OTHER";
     vehiclePlate: string;
     vehicleBrandModel: string;
     tyreSize: string;
@@ -4895,6 +4897,7 @@ export default function AdminPage() {
                   { value: "FITTING", icon: "🛞", label: "Montage & Balanceren", duration: "ca. 45 min" },
                   { value: "REPAIR", icon: "🔧", label: "Bandenreparatie", duration: "ca. 30 min" },
                   { value: "INSPECTION", icon: "🔍", label: "Inspectie & Wissel", duration: "ca. 30 min" },
+                  { value: "TPMS", icon: "📡", label: "TPMS-sensor (MaxiTPMS)", duration: "ca. 30 min" },
                   { value: "OTHER", icon: "💬", label: "Andere Service", duration: "ca. 30 min" },
                 ];
 
@@ -5312,7 +5315,8 @@ export default function AdminPage() {
                   { value: "FITTING", icon: "🛞", label: "Montage & Balanceren", duration: "ca. 45 min", desc: "Nieuwe of eigen banden" },
                   { value: "REPAIR", icon: "🔧", label: "Bandenreparatie", duration: "ca. 30 min", desc: "Spijker, schroef of ventiel" },
                   { value: "INSPECTION", icon: "🔍", label: "Inspectie & Wissel", duration: "ca. 30 min", desc: "Wielset wissel of controle" },
-                  { value: "OTHER", icon: "💬", label: "Andere Service / Advies", duration: "ca. 30 min", desc: "TPMS sensoren of diagnose" },
+                  { value: "TPMS", icon: "📡", label: "TPMS-sensor (MaxiTPMS)", duration: "ca. 30 min", desc: "Sensor vervangen of programmeren" },
+                  { value: "OTHER", icon: "💬", label: "Andere Service / Advies", duration: "ca. 30 min", desc: "Trillingsdiagnose of advies" },
                 ];
 
                 return (
