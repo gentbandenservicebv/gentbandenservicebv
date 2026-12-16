@@ -30,6 +30,7 @@ function HeaderInner() {
   const [favCount, setFavCount] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const announcementRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
 
   // Announcement banner from admin settings
   const [siteSettings, setSiteSettings] = useState<Partial<SiteSettings>>({});
@@ -154,6 +155,30 @@ function HeaderInner() {
     };
   }, [showAnnouncement, announcementText]);
 
+  // Keep --nav-height synced with the responsive .header__nav height (72px -> 56px)
+  useEffect(() => {
+    const root = document.documentElement;
+    if (pathname?.startsWith("/admin") || !navRef.current) {
+      root.style.setProperty("--nav-height", "0px");
+      return;
+    }
+
+    const updateNavHeight = () => {
+      const el = navRef.current;
+      if (el) {
+        root.style.setProperty("--nav-height", `${Math.ceil(el.getBoundingClientRect().height)}px`);
+      }
+    };
+
+    updateNavHeight();
+    const ro = new ResizeObserver(updateNavHeight);
+    ro.observe(navRef.current);
+
+    return () => {
+      ro.disconnect();
+    };
+  }, [pathname]);
+
   // Hide the public header on admin pages
   if (pathname?.startsWith("/admin")) {
     return null;
@@ -195,7 +220,7 @@ function HeaderInner() {
           </div>
         )}
         <div className="container">
-          <nav className="header__nav">
+          <nav className="header__nav" ref={navRef}>
             {/* Logo */}
             <Link href="/" className="header__logo" onClick={() => setMenuOpen(false)}>
               <div className="header__logo-img-wrapper">

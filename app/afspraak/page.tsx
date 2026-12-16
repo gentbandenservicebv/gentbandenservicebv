@@ -254,6 +254,10 @@ function AppointmentContent() {
   const sizeParam = searchParams.get("size");
   const tireIdParam = searchParams.get("tireId");
   const qtyParam = searchParams.get("qty") || searchParams.get("quantity");
+  const stepParam = searchParams.get("step");
+  const sourceParam = searchParams.get("source");
+  const dateParam = searchParams.get("date");
+  const timeParam = searchParams.get("time");
   const fromCheckout = searchParams.get("from") === "checkout";
 
   const initialTyreInfo = extractTyreInfoFromParams(tireParam, sizeParam);
@@ -313,7 +317,12 @@ function AppointmentContent() {
   }, [statusParam, sessionIdParam]);
 
   // Wizard state (1: Service, 2: Date & Time, 3: Vehicle, 4: Contact & Review, verify: OTP, done: Success)
-  const [currentStep, setCurrentStep] = useState<WizardStep>(1);
+  const [currentStep, setCurrentStep] = useState<WizardStep>(() => {
+    if (stepParam === "2" || stepParam === "3" || stepParam === "4") {
+      return Number(stepParam) as 2 | 3 | 4;
+    }
+    return 1;
+  });
 
   // Form fields
   const [serviceType, setServiceType] = useState(() => {
@@ -326,10 +335,12 @@ function AppointmentContent() {
 
   // Tyre source logic (only for FITTING)
   const [tyreSource, setTyreSource] = useState<"own" | "shop">(() => {
+    if (sourceParam === "own" || sourceParam === "shop") return sourceParam;
     if (tireParam || sizeParam || tireIdParam) return "shop";
     return "own";
   });
   const [tyreCount, setTyreCount] = useState<"2" | "4" | "other">("4");
+  const [repairType, setRepairType] = useState<"outside" | "inside">("outside");
   const [repairTyreCount, setRepairTyreCount] = useState<"1" | "2">("1");
   const [tpmsServiceMode, setTpmsServiceMode] = useState<"replace" | "program">("replace");
   const [tpmsSensorCount, setTpmsSensorCount] = useState<1 | 2 | 3 | 4>(1);
@@ -349,8 +360,13 @@ function AppointmentContent() {
     return 4;
   });
 
-  const [selectedDate, setSelectedDate] = useState("");
-  const [selectedTime, setSelectedTime] = useState("");
+  const [selectedDate, setSelectedDate] = useState(() =>
+    dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : ""
+  );
+  const [selectedTime, setSelectedTime] = useState(() =>
+    timeParam && /^\d{2}:\d{2}$/.test(timeParam) ? timeParam : ""
+  );
+  const draftHydratedRef = useRef(false);
 
   // Smart Availability Slot state
   const [morningSlots, setMorningSlots] = useState<SlotInfo[]>([]);
@@ -374,6 +390,8 @@ function AppointmentContent() {
     opening_hours?: string;
     tpms_sensor_price?: string;
     tpms_programming_price?: string;
+    repair_outside_price?: string;
+    repair_inside_price?: string;
   }>({});
 
   const deliveryInfo = {
@@ -507,15 +525,24 @@ function AppointmentContent() {
       const dd = String(tempDay.getDate()).padStart(2, "0");
       return `${yyyy}-${mm}-${dd}`;
     } else {
-      // Standard: earliest is tomorrow (or Monday if tomorrow is Sunday)
-      const tomorrow = new Date(base);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      if (tomorrow.getDay() === 0) {
-        tomorrow.setDate(tomorrow.getDate() + 1);
+      // Standard (in-stock tyre, own tyres, repair, inspection, TPMS, other):
+      // Allow same-day booking on working days (Mon-Sat) if slots remain before 17:30;
+      // otherwise advance to the next working day (skipping Sunday).
+      const candidate = new Date(base);
+      const isAfterLastSlot =
+        candidate.getHours() > 17 ||
+        (candidate.getHours() === 17 && candidate.getMinutes() >= 30);
+
+      if (candidate.getDay() === 0 || isAfterLastSlot) {
+        candidate.setDate(candidate.getDate() + 1);
+        if (candidate.getDay() === 0) {
+          candidate.setDate(candidate.getDate() + 1);
+        }
       }
-      const yyyy = tomorrow.getFullYear();
-      const mm = String(tomorrow.getMonth() + 1).padStart(2, "0");
-      const dd = String(tomorrow.getDate()).padStart(2, "0");
+
+      const yyyy = candidate.getFullYear();
+      const mm = String(candidate.getMonth() + 1).padStart(2, "0");
+      const dd = String(candidate.getDate()).padStart(2, "0");
       return `${yyyy}-${mm}-${dd}`;
     }
   }
@@ -523,10 +550,156 @@ function AppointmentContent() {
   // Pre-fill user data if logged in
   useEffect(() => {
     if (user) {
-      if (user.name) setGuestName(user.name);
-      if (user.email) setGuestEmail(user.email);
+      if (user.name) setGuestName((prev) => prev || user.name || "");
+      if (user.email) setGuestEmail((prev) => prev || user.email || "");
     }
   }, [user]);
+
+  // Restore saved form draft from sessionStorage on initial mount (URL params take priority)
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("gbs_afspraak_draft_v1");
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (!serviceParam && d.serviceType && ["FITTING", "REPAIR", "INSPECTION", "TPMS", "OTHER"].includes(d.serviceType)) {
+          setServiceType(d.serviceType);
+        }
+        if (!sourceParam && !tireParam && !sizeParam && !tireIdParam && (d.tyreSource === "own" || d.tyreSource === "shop")) {
+          setTyreSource(d.tyreSource);
+        }
+        if (!stepParam && (d.currentStep === 1 || d.currentStep === 2 || d.currentStep === 3 || d.currentStep === 4)) {
+          setCurrentStep(d.currentStep);
+        }
+        if (d.tyreCount === "2" || d.tyreCount === "4" || d.tyreCount === "other") setTyreCount(d.tyreCount);
+        if (d.repairType === "outside" || d.repairType === "inside") setRepairType(d.repairType);
+        if (d.repairTyreCount === "1" || d.repairTyreCount === "2") setRepairTyreCount(d.repairTyreCount);
+        if (d.tpmsServiceMode === "replace" || d.tpmsServiceMode === "program") setTpmsServiceMode(d.tpmsServiceMode);
+        if ([1, 2, 3, 4].includes(d.tpmsSensorCount)) setTpmsSensorCount(d.tpmsSensorCount);
+        if (!tireIdParam && typeof d.selectedTyreId === "string" && d.selectedTyreId) setSelectedTyreId(d.selectedTyreId);
+        if (!qtyParam && (d.shopTyreQuantity === 2 || d.shopTyreQuantity === 4)) setShopTyreQuantity(d.shopTyreQuantity);
+        if (!dateParam && typeof d.selectedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.selectedDate)) {
+          setSelectedDate(d.selectedDate);
+        }
+        if (!timeParam && typeof d.selectedTime === "string" && /^\d{2}:\d{2}$/.test(d.selectedTime)) {
+          setSelectedTime(d.selectedTime);
+        }
+        if (typeof d.vehicleBrandModel === "string") setVehicleBrandModel(d.vehicleBrandModel);
+        if (typeof d.vehiclePlate === "string") setVehiclePlate(d.vehiclePlate);
+        if (!sizeParam && typeof d.tyreSize === "string" && d.tyreSize) setTyreSize(d.tyreSize);
+        if (typeof d.notes === "string") setNotes(d.notes);
+        if (typeof d.guestName === "string" && d.guestName) setGuestName(d.guestName);
+        if (typeof d.guestEmail === "string" && d.guestEmail) setGuestEmail(d.guestEmail);
+        if (typeof d.guestPhone === "string" && d.guestPhone) setGuestPhone(d.guestPhone);
+        if (d.paymentMethod === "on_site" || d.paymentMethod === "online") setPaymentMethod(d.paymentMethod);
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      draftHydratedRef.current = true;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist form draft to sessionStorage and sync key selections to URL query params
+  useEffect(() => {
+    if (!draftHydratedRef.current) return;
+
+    if (currentStep === "done") {
+      try {
+        sessionStorage.removeItem("gbs_afspraak_draft_v1");
+      } catch {}
+      return;
+    }
+
+    try {
+      sessionStorage.setItem(
+        "gbs_afspraak_draft_v1",
+        JSON.stringify({
+          currentStep: typeof currentStep === "number" ? currentStep : 4,
+          serviceType,
+          tyreSource,
+          tyreCount,
+          repairType,
+          repairTyreCount,
+          tpmsServiceMode,
+          tpmsSensorCount,
+          selectedTyreId,
+          shopTyreQuantity,
+          selectedDate,
+          selectedTime,
+          vehicleBrandModel,
+          vehiclePlate,
+          tyreSize,
+          notes,
+          guestName,
+          guestEmail,
+          guestPhone,
+          paymentMethod,
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+
+    if (typeof window === "undefined" || sessionIdParam || statusParam === "success" || currentStep === "verify") {
+      return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    if (activeMode === "manage") {
+      params.set("view", "manage");
+      params.delete("step");
+    } else {
+      params.delete("view");
+      params.set("service", serviceType);
+      params.set("step", String(currentStep));
+      if (serviceType === "FITTING") {
+        params.set("source", tyreSource);
+        if (tyreSource === "shop" && selectedTyreId) {
+          params.set("tireId", selectedTyreId);
+        } else {
+          params.delete("tireId");
+        }
+      } else {
+        params.delete("source");
+        params.delete("tireId");
+      }
+      if (selectedDate) params.set("date", selectedDate);
+      else params.delete("date");
+      if (selectedTime) params.set("time", selectedTime);
+      else params.delete("time");
+    }
+
+    const qs = params.toString();
+    const targetUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    if (targetUrl !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(null, "", targetUrl);
+    }
+  }, [
+    activeMode,
+    currentStep,
+    serviceType,
+    tyreSource,
+    tyreCount,
+    repairType,
+    repairTyreCount,
+    tpmsServiceMode,
+    tpmsSensorCount,
+    selectedTyreId,
+    shopTyreQuantity,
+    selectedDate,
+    selectedTime,
+    vehicleBrandModel,
+    vehiclePlate,
+    tyreSize,
+    notes,
+    guestName,
+    guestEmail,
+    guestPhone,
+    paymentMethod,
+    sessionIdParam,
+    statusParam,
+  ]);
 
   // Sync state if URL query params change dynamically
   useEffect(() => {
@@ -674,10 +847,12 @@ function AppointmentContent() {
       : 0;
   const tpmsSensorPrice = parseFloat(siteSettings.tpms_sensor_price || "49.99") || 49.99;
   const tpmsProgrammingPrice = parseFloat(siteSettings.tpms_programming_price || "25.00") || 25.0;
+  const repairOutsidePrice = parseFloat(siteSettings.repair_outside_price || "20.00") || 20.0;
+  const repairInsidePrice = parseFloat(siteSettings.repair_inside_price || "30.00") || 30.0;
 
   const baseMontageUnit =
     serviceType === "REPAIR"
-      ? 25.0
+      ? (repairType === "inside" ? repairInsidePrice : repairOutsidePrice)
       : serviceType === "TPMS"
         ? (tpmsServiceMode === "replace" ? tpmsSensorPrice : tpmsProgrammingPrice)
         : getMontagePriceForTyre(
@@ -882,7 +1057,8 @@ function AppointmentContent() {
         tyreDetails = `Eigen banden meegenomen (${tyreCount === "other" ? "Anders" : `${tyreCount} banden`})`;
       }
     } else if (serviceType === "REPAIR") {
-      tyreDetails = `Bandenreparatie (${repairTyreCount} ${repairTyreCount === "1" ? "band" : "banden"})`;
+      const repairMethodLabel = repairType === "inside" ? "langs binnen (vulcanisatie)" : "langs buiten (prop)";
+      tyreDetails = `Bandenreparatie ${repairMethodLabel} (${repairTyreCount} ${repairTyreCount === "1" ? "band" : "banden"})`;
     } else if (serviceType === "INSPECTION") {
       tyreDetails = "Inspectie / wielencontrole";
     } else if (serviceType === "TPMS") {
@@ -935,6 +1111,7 @@ function AppointmentContent() {
             payTires: isBuyingShopTyres,
             withMontage: true,
             tpmsMode: serviceType === "TPMS" ? tpmsServiceMode : undefined,
+            repairType: serviceType === "REPAIR" ? repairType : undefined,
           }),
         });
 
@@ -1441,6 +1618,7 @@ function AppointmentContent() {
                       type="button"
                       onClick={() => goToStep(s.num)}
                       disabled={typeof currentStep === "number" && currentStep < s.num}
+                      title={isPast ? `Stap ${s.num} (${s.label}) bewerken` : undefined}
                       className={`appt-step-btn ${isActive ? "appt-step-btn--active" : ""} ${isPast ? "appt-step-btn--completed" : ""
                         }`}
                     >
@@ -1448,7 +1626,10 @@ function AppointmentContent() {
                         {isPast ? <CheckIcon size={14} /> : s.icon}
                       </div>
                       <span className="appt-step-label">
-                        <span className="appt-step-sub">Stap {s.num}</span>
+                        <span className="appt-step-sub" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          Stap {s.num}
+                          {isPast && <EditIcon size={11} aria-hidden="true" />}
+                        </span>
                         <span className="appt-step-main">{s.label}</span>
                       </span>
                     </button>
@@ -1819,6 +2000,25 @@ function AppointmentContent() {
                         </div>
                       </div>
                       <div className="appt-subgroup" style={{ marginTop: 12 }}>
+                        <label className="appt-subgroup-label">Type bandenreparatie:</label>
+                        <div className="appt-pill-group">
+                          <button
+                            type="button"
+                            onClick={() => setRepairType("outside")}
+                            className={`appt-pill ${repairType === "outside" ? "appt-pill--active" : ""}`}
+                          >
+                            Langs buiten (prop) — €{repairOutsidePrice.toFixed(2)}/band
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRepairType("inside")}
+                            className={`appt-pill ${repairType === "inside" ? "appt-pill--active" : ""}`}
+                          >
+                            Langs binnen (vulcanisatie) — €{repairInsidePrice.toFixed(2)}/band
+                          </button>
+                        </div>
+                      </div>
+                      <div className="appt-subgroup" style={{ marginTop: 12 }}>
                         <label className="appt-subgroup-label">Aantal te herstellen banden:</label>
                         <div className="appt-pill-group">
                           <button
@@ -1995,14 +2195,19 @@ function AppointmentContent() {
                       {serviceType === "FITTING" &&
                         tyreSource === "shop" &&
                         chosenShopTyre &&
-                        Number(chosenShopTyre.stock) > 0 && (
-                          <div className="appt-instock-notice" role="status">
-                            <span aria-hidden="true">✓</span>
-                            <span>
-                              <strong>{chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size})</strong> is direct op voorraad in onze werkplaats — montage is al mogelijk vanaf <strong>morgen</strong>.
-                            </span>
-                          </div>
-                        )}
+                        Number(chosenShopTyre.stock) > 0 && (() => {
+                          const nowD = new Date();
+                          const todayIso = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, "0")}-${String(nowD.getDate()).padStart(2, "0")}`;
+                          const earliestWord = minDateStr === todayIso ? "vandaag" : "de eerstvolgende werkdag";
+                          return (
+                            <div className="appt-instock-notice" role="status">
+                              <span aria-hidden="true">✓</span>
+                              <span>
+                                <strong>{chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size})</strong> is direct op voorraad in onze werkplaats — montage is al mogelijk vanaf <strong>{earliestWord}</strong> (indien er een tijdslot vrij is).
+                              </span>
+                            </div>
+                          );
+                        })()}
 
                       {/* Quick date picks */}
                       <div className="appt-quick-dates">
@@ -2373,64 +2578,123 @@ function AppointmentContent() {
                         type="button"
                         onClick={() => goToStep(1)}
                         className="appt-edit-btn"
+                        style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
                       >
+                        <EditIcon size={13} aria-hidden="true" />
                         Wijzigen
                       </button>
                     </div>
                     <div className="appt-review-grid">
-                      <div className="appt-review-item">
-                        <span className="appt-review-lbl">Dienst:</span>
-                        <span className="appt-review-val font-semibold">
-                          {selectedServiceObj?.icon} {selectedServiceObj?.label}
-                        </span>
+                      <div className="appt-review-item" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                        <div>
+                          <span className="appt-review-lbl">Dienst:</span>
+                          <span className="appt-review-val font-semibold">
+                            {selectedServiceObj?.icon} {selectedServiceObj?.label}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => goToStep(1)}
+                          aria-label="Dienst bewerken"
+                          title="Dienst bewerken (Stap 1)"
+                          style={{ background: "none", border: "none", color: "var(--primary)", cursor: "pointer", padding: 4, flexShrink: 0 }}
+                        >
+                          <EditIcon size={15} />
+                        </button>
                       </div>
 
                       {/* Smart tyre details row in review */}
-                      <div className="appt-review-item">
-                        <span className="appt-review-lbl">Banden:</span>
-                        <span className="appt-review-val">
-                          {serviceType === "FITTING" ? (
-                            tyreSource === "shop" && chosenShopTyre ? (
-                              <span className="font-semibold text-primary">
-                                Aankoop: {shopTyreQuantity}x {chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size}) - €{(chosenShopTyre.price * shopTyreQuantity).toFixed(2)}
+                      <div className="appt-review-item" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                        <div>
+                          <span className="appt-review-lbl">Banden:</span>
+                          <span className="appt-review-val">
+                            {serviceType === "FITTING" ? (
+                              tyreSource === "shop" && chosenShopTyre ? (
+                                <span className="font-semibold text-primary">
+                                  Aankoop: {shopTyreQuantity}x {chosenShopTyre.brand} {chosenShopTyre.model} ({chosenShopTyre.size}) - €{(chosenShopTyre.price * shopTyreQuantity).toFixed(2)}
+                                </span>
+                              ) : (
+                                <span>Eigen banden ({tyreCount === "other" ? "Anders" : `${tyreCount} banden`})</span>
+                              )
+                            ) : serviceType === "REPAIR" ? (
+                              <span>
+                                Reparatie {repairType === "inside" ? "langs binnen" : "langs buiten"} ({repairTyreCount} {repairTyreCount === "1" ? "band" : "banden"})
+                              </span>
+                            ) : serviceType === "INSPECTION" ? (
+                              <span>Inspectie huidige wielen</span>
+                            ) : serviceType === "TPMS" ? (
+                              <span>
+                                {tpmsSensorCount}× TPMS-sensor ({tpmsServiceMode === "replace" ? "vervangen & programmeren" : "alleen programmeren"})
                               </span>
                             ) : (
-                              <span>Eigen banden ({tyreCount === "other" ? "Anders" : `${tyreCount} banden`})</span>
-                            )
-                          ) : serviceType === "REPAIR" ? (
-                            <span>Reparatie ({repairTyreCount} {repairTyreCount === "1" ? "band" : "banden"})</span>
-                          ) : serviceType === "INSPECTION" ? (
-                            <span>Inspectie huidige wielen</span>
-                          ) : serviceType === "TPMS" ? (
-                            <span>
-                              {tpmsSensorCount}× TPMS-sensor ({tpmsServiceMode === "replace" ? "vervangen & programmeren" : "alleen programmeren"})
-                            </span>
-                          ) : (
-                            <span>Adviesgesprek</span>
-                          )}
-                        </span>
+                              <span>Adviesgesprek</span>
+                            )}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => goToStep(1)}
+                          aria-label="Bandenselectie bewerken"
+                          title="Bandenselectie bewerken (Stap 1)"
+                          style={{ background: "none", border: "none", color: "var(--primary)", cursor: "pointer", padding: 4, flexShrink: 0 }}
+                        >
+                          <EditIcon size={15} />
+                        </button>
                       </div>
 
-                      <div className="appt-review-item">
-                        <span className="appt-review-lbl">Datum & Uur:</span>
-                        <span className="appt-review-val font-semibold text-primary">
-                          {formatHumanDate(selectedDate)} om {selectedTime} uur
-                        </span>
+                      <div className="appt-review-item" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                        <div>
+                          <span className="appt-review-lbl">Datum & Uur:</span>
+                          <span className="appt-review-val font-semibold text-primary">
+                            {formatHumanDate(selectedDate)} om {selectedTime} uur
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => goToStep(2)}
+                          aria-label="Datum en uur bewerken"
+                          title="Datum & uur bewerken (Stap 2)"
+                          style={{ background: "none", border: "none", color: "var(--primary)", cursor: "pointer", padding: 4, flexShrink: 0 }}
+                        >
+                          <EditIcon size={15} />
+                        </button>
                       </div>
 
-                      <div className="appt-review-item">
-                        <span className="appt-review-lbl">Voertuig:</span>
-                        <span className="appt-review-val">
-                          {vehicleBrandModel || vehiclePlate
-                            ? `${vehicleBrandModel} ${vehiclePlate ? `(${vehiclePlate})` : ""}`
-                            : "Niet opgegeven"}
-                        </span>
+                      <div className="appt-review-item" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                        <div>
+                          <span className="appt-review-lbl">Voertuig:</span>
+                          <span className="appt-review-val">
+                            {vehicleBrandModel || vehiclePlate
+                              ? `${vehicleBrandModel} ${vehiclePlate ? `(${vehiclePlate})` : ""}`
+                              : "Niet opgegeven"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => goToStep(3)}
+                          aria-label="Voertuiggegevens bewerken"
+                          title="Voertuiggegevens bewerken (Stap 3)"
+                          style={{ background: "none", border: "none", color: "var(--primary)", cursor: "pointer", padding: 4, flexShrink: 0 }}
+                        >
+                          <EditIcon size={15} />
+                        </button>
                       </div>
 
                       {notes && (
-                        <div className="appt-review-item appt-review-item--full">
-                          <span className="appt-review-lbl">Opmerkingen:</span>
-                          <span className="appt-review-val">{notes}</span>
+                        <div className="appt-review-item appt-review-item--full" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                          <div>
+                            <span className="appt-review-lbl">Opmerkingen:</span>
+                            <span className="appt-review-val">{notes}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => goToStep(3)}
+                            aria-label="Opmerkingen bewerken"
+                            title="Opmerkingen bewerken (Stap 3)"
+                            style={{ background: "none", border: "none", color: "var(--primary)", cursor: "pointer", padding: 4, flexShrink: 0 }}
+                          >
+                            <EditIcon size={15} />
+                          </button>
                         </div>
                       )}
                     </div>
@@ -2615,7 +2879,7 @@ function AppointmentContent() {
                               {serviceType === "FITTING"
                                 ? `Montage & balancering (${currentTyreQty} ${currentTyreQty === 1 ? "band" : "banden"} à €${montageUnit.toFixed(2)})`
                                 : serviceType === "REPAIR"
-                                  ? `Bandenreparatie (${currentTyreQty} ${currentTyreQty === 1 ? "band" : "banden"})`
+                                  ? `Bandenreparatie ${repairType === "inside" ? "langs binnen" : "langs buiten"} (${currentTyreQty} ${currentTyreQty === 1 ? "band" : "banden"} à €${montageUnit.toFixed(2)})`
                                   : serviceType === "TPMS"
                                     ? `TPMS-sensor ${tpmsServiceMode === "replace" ? "vervangen & programmeren" : "programmeren"} (${currentTyreQty}× à €${montageUnit.toFixed(2)})`
                                     : "Service & Controle"}

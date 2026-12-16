@@ -45,6 +45,10 @@ export interface SiteSettings {
   // TPMS Tarieven (MaxiTPMS)
   tpms_sensor_price: string;
   tpms_programming_price: string;
+
+  // Bandenreparatie Tarieven
+  repair_outside_price: string;
+  repair_inside_price: string;
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -93,4 +97,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 
   tpms_sensor_price: "49.99",
   tpms_programming_price: "25.00",
+
+  repair_outside_price: "20.00",
+  repair_inside_price: "30.00",
 };

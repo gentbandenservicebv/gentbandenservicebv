@@ -5,20 +5,23 @@
 /* ── Hero (catalog) ─────────────────────────────────────────────── */
 .bc-hero {
   position: relative;
-  padding: 120px 0 64px;
+  padding: calc(var(--nav-height, 72px) + 24px) 0 64px;
   background: var(--dark);
   overflow: hidden;
 }
 
 /* Compact variant — product detail breadcrumb header */
 .bc-hero--compact {
-  padding-top: 136px;
+  padding-top: calc(var(--nav-height, 72px) + 20px);
   padding-bottom: 28px;
 }
 
 @media (max-width: 768px) {
+  .bc-hero {
+    padding: calc(var(--nav-height, 72px) + 16px) 0 44px;
+  }
   .bc-hero--compact {
-    padding-top: 116px;
+    padding-top: calc(var(--nav-height, 72px) + 14px);
     padding-bottom: 20px;
   }
 }

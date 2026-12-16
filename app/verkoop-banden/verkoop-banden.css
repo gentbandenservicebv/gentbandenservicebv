@@ -3,14 +3,14 @@
 /* ── Hero ─────────────────────────────────────────────────────────────── */
 .vb-hero {
   background: linear-gradient(160deg, #0a0d14 0%, #111827 45%, #07152b 100%);
-  padding: 116px 24px 0;
+  padding: calc(var(--nav-height, 72px) + 24px) 24px 0;
   position: relative;
   overflow: hidden;
 }
 
 @media (max-width: 640px) {
   .vb-hero {
-    padding: 96px 16px 0;
+    padding: calc(var(--nav-height, 72px) + 16px) 16px 0;
   }
 }
 
