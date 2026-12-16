@@ -60,8 +60,8 @@ export async function POST(req: NextRequest) {
       const parsedDate = rawDateTime ? new Date(rawDateTime) : new Date();
       const validDateTime = isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
       const rawType = (apptMeta.type || meta.apptType || "FITTING").toUpperCase();
-      const validApptType: "FITTING" | "REPAIR" | "INSPECTION" | "OTHER" =
-        ["FITTING", "REPAIR", "INSPECTION", "OTHER"].includes(rawType) ? (rawType as any) : "FITTING";
+      const validApptType: "FITTING" | "REPAIR" | "INSPECTION" | "TPMS" | "OTHER" =
+        ["FITTING", "REPAIR", "INSPECTION", "TPMS", "OTHER"].includes(rawType) ? (rawType as any) : "FITTING";
 
       const orderTotal = session.amount_total ? session.amount_total / 100 : 0;
       const notes = `[Online betaald via Stripe: €${orderTotal.toFixed(2)} - Stripe: ${session.id}]\n${apptMeta.notes || meta.apptNotes || ""}`.trim();

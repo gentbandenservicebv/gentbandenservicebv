@@ -12,6 +12,7 @@ import { getMontagePriceForTyre, applyMontageDiscount, applyTyreDiscount, getMon
 import {
   TyreIcon,
   WrenchIcon,
+  TpmsIcon,
   SearchIcon,
   MessageSquareIcon,
   ClockIcon,
@@ -70,10 +71,17 @@ const APPOINTMENT_TYPES: Array<{
       duration: "ca. 30 min",
     },
     {
+      value: "TPMS",
+      icon: <TpmsIcon size={24} />,
+      label: "TPMS-sensor vervangen & programmeren",
+      desc: "Nieuwe TPMS-bandenspanningssensor plaatsen, klonen of inleren met onze Autel MaxiTPMS-tool.",
+      duration: "ca. 30 min",
+    },
+    {
       value: "OTHER",
       icon: <MessageSquareIcon size={24} />,
       label: "Andere service / Advies",
-      desc: "TPMS sensoren, trillingsdiagnose, bandenadvies of specifieke vraag.",
+      desc: "Trillingsdiagnose, bandenadvies of specifieke vraag voor onze werkplaats.",
       duration: "ca. 30 min",
     },
   ];
@@ -311,7 +319,7 @@ function AppointmentContent() {
   const [serviceType, setServiceType] = useState(() => {
     if (serviceParam) {
       const upper = serviceParam.toUpperCase();
-      if (["FITTING", "REPAIR", "INSPECTION", "OTHER"].includes(upper)) return upper;
+      if (["FITTING", "REPAIR", "INSPECTION", "TPMS", "OTHER"].includes(upper)) return upper;
     }
     return "FITTING";
   });
@@ -323,6 +331,8 @@ function AppointmentContent() {
   });
   const [tyreCount, setTyreCount] = useState<"2" | "4" | "other">("4");
   const [repairTyreCount, setRepairTyreCount] = useState<"1" | "2">("1");
+  const [tpmsServiceMode, setTpmsServiceMode] = useState<"replace" | "program">("replace");
+  const [tpmsSensorCount, setTpmsSensorCount] = useState<1 | 2 | 3 | 4>(1);
 
   // Shop tyres catalogue state
   const [tyresCatalog, setTyresCatalog] = useState<TyreItem[]>([]);
@@ -362,6 +372,8 @@ function AppointmentContent() {
     contact_address?: string;
     company_name?: string;
     opening_hours?: string;
+    tpms_sensor_price?: string;
+    tpms_programming_price?: string;
   }>({});
 
   const deliveryInfo = {
@@ -520,7 +532,7 @@ function AppointmentContent() {
   useEffect(() => {
     if (serviceParam) {
       const upper = serviceParam.toUpperCase();
-      if (["FITTING", "REPAIR", "INSPECTION", "OTHER"].includes(upper)) {
+      if (["FITTING", "REPAIR", "INSPECTION", "TPMS", "OTHER"].includes(upper)) {
         setServiceType(upper);
       }
     }
@@ -642,7 +654,9 @@ function AppointmentContent() {
       ? (tyreCount === "other" ? 4 : Number(tyreCount) || 4)
       : serviceType === "REPAIR"
         ? Number(repairTyreCount) || 1
-        : 1;
+        : serviceType === "TPMS"
+          ? tpmsSensorCount
+          : 1;
 
   const shopTyreCondition = isBuyingShopTyres && chosenShopTyre ? chosenShopTyre.condition : null;
   const eligibleTyreQty =
@@ -658,15 +672,20 @@ function AppointmentContent() {
     isBuyingShopTyres && chosenShopTyre
       ? applyTyreDiscount(chosenShopTyre.price, eligibleTyreQty, siteSettings, chosenShopTyre.condition) * shopTyreQuantity
       : 0;
+  const tpmsSensorPrice = parseFloat(siteSettings.tpms_sensor_price || "49.99") || 49.99;
+  const tpmsProgrammingPrice = parseFloat(siteSettings.tpms_programming_price || "25.00") || 25.0;
+
   const baseMontageUnit =
     serviceType === "REPAIR"
       ? 25.0
-      : getMontagePriceForTyre(
-        {
-          size: chosenShopTyre?.size || tyreSize || null,
-        },
-        siteSettings
-      );
+      : serviceType === "TPMS"
+        ? (tpmsServiceMode === "replace" ? tpmsSensorPrice : tpmsProgrammingPrice)
+        : getMontagePriceForTyre(
+          {
+            size: chosenShopTyre?.size || tyreSize || null,
+          },
+          siteSettings
+        );
   const montageDiscountInfo =
     serviceType === "FITTING"
       ? getMontageDiscountInfo(eligibleTyreQty, siteSettings)
@@ -866,6 +885,9 @@ function AppointmentContent() {
       tyreDetails = `Bandenreparatie (${repairTyreCount} ${repairTyreCount === "1" ? "band" : "banden"})`;
     } else if (serviceType === "INSPECTION") {
       tyreDetails = "Inspectie / wielencontrole";
+    } else if (serviceType === "TPMS") {
+      const modeLabel = tpmsServiceMode === "replace" ? "Nieuwe sensor + MaxiTPMS programmeren" : "Sensor programmeren / inleren (MaxiTPMS)";
+      tyreDetails = `TPMS: ${tpmsSensorCount} ${tpmsSensorCount === 1 ? "sensor" : "sensoren"} (${modeLabel})`;
     } else {
       tyreDetails = "Advies / Maatwerk";
     }
@@ -912,6 +934,7 @@ function AppointmentContent() {
             quantity: currentTyreQty,
             payTires: isBuyingShopTyres,
             withMontage: true,
+            tpmsMode: serviceType === "TPMS" ? tpmsServiceMode : undefined,
           }),
         });
 
@@ -1834,7 +1857,62 @@ function AppointmentContent() {
                     </div>
                   )}
 
-                  {/* ── CASE 4: OTHER (No tyre selection needed) ── */}
+                  {/* ── CASE 4: TPMS SENSOR (MaxiTPMS replacement or programming) ── */}
+                  {serviceType === "TPMS" && (
+                    <div className="appt-service-info-box">
+                      <div className="flex items-center gap-3 mb-3">
+                        <span className="text-2xl" style={{ display: "inline-flex", alignItems: "center", color: "var(--primary)" }}>
+                          <TpmsIcon size={24} />
+                        </span>
+                        <div>
+                          <strong className="text-dark block font-bold text-sm">
+                            TPMS-sensor service met Autel MaxiTPMS
+                          </strong>
+                          <span className="text-xs text-muted">
+                            Wij vervangen defecte bandenspanningssensoren en programmeren of klonen universele &amp; originele TPMS-sensoren voor vrijwel elk automerk.
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="appt-subgroup" style={{ marginTop: 12 }}>
+                        <label className="appt-subgroup-label">Kies gewenste TPMS-service:</label>
+                        <div className="appt-pill-group">
+                          <button
+                            type="button"
+                            onClick={() => setTpmsServiceMode("replace")}
+                            className={`appt-pill ${tpmsServiceMode === "replace" ? "appt-pill--active" : ""}`}
+                          >
+                            Sensor vervangen &amp; programmeren (€{tpmsSensorPrice.toFixed(2)}/st)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTpmsServiceMode("program")}
+                            className={`appt-pill ${tpmsServiceMode === "program" ? "appt-pill--active" : ""}`}
+                          >
+                            Alleen programmeren / inleren (€{tpmsProgrammingPrice.toFixed(2)}/st)
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="appt-subgroup" style={{ marginTop: 12 }}>
+                        <label className="appt-subgroup-label">Aantal sensoren:</label>
+                        <div className="appt-pill-group">
+                          {([1, 2, 3, 4] as const).map((cnt) => (
+                            <button
+                              key={cnt}
+                              type="button"
+                              onClick={() => setTpmsSensorCount(cnt)}
+                              className={`appt-pill ${tpmsSensorCount === cnt ? "appt-pill--active" : ""}`}
+                            >
+                              {cnt} {cnt === 1 ? "sensor" : "sensoren"}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ── CASE 5: OTHER (No tyre selection needed) ── */}
                   {serviceType === "OTHER" && (
                     <div className="appt-service-info-box">
                       <div className="flex items-center gap-3">
@@ -2323,6 +2401,10 @@ function AppointmentContent() {
                             <span>Reparatie ({repairTyreCount} {repairTyreCount === "1" ? "band" : "banden"})</span>
                           ) : serviceType === "INSPECTION" ? (
                             <span>Inspectie huidige wielen</span>
+                          ) : serviceType === "TPMS" ? (
+                            <span>
+                              {tpmsSensorCount}× TPMS-sensor ({tpmsServiceMode === "replace" ? "vervangen & programmeren" : "alleen programmeren"})
+                            </span>
                           ) : (
                             <span>Adviesgesprek</span>
                           )}
@@ -2534,7 +2616,9 @@ function AppointmentContent() {
                                 ? `Montage & balancering (${currentTyreQty} ${currentTyreQty === 1 ? "band" : "banden"} à €${montageUnit.toFixed(2)})`
                                 : serviceType === "REPAIR"
                                   ? `Bandenreparatie (${currentTyreQty} ${currentTyreQty === 1 ? "band" : "banden"})`
-                                  : "Service & Controle"}
+                                  : serviceType === "TPMS"
+                                    ? `TPMS-sensor ${tpmsServiceMode === "replace" ? "vervangen & programmeren" : "programmeren"} (${currentTyreQty}× à €${montageUnit.toFixed(2)})`
+                                    : "Service & Controle"}
                             </span>
                             {montageDiscountInfo.appliedToMontage && (
                               <div style={{ fontSize: "0.75rem", color: "#10b981", fontWeight: 700, marginTop: 2 }}>

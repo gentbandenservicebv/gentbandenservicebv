@@ -95,7 +95,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Ongeldige status opgegeven" }, { status: 400 });
     }
 
-    const allowedTypes = ["FITTING", "REPAIR", "INSPECTION", "OTHER"];
+    const allowedTypes = ["FITTING", "REPAIR", "INSPECTION", "TPMS", "OTHER"];
     if (body.type && !allowedTypes.includes(body.type)) {
       return NextResponse.json({ error: "Ongeldig type service opgegeven" }, { status: 400 });
     }

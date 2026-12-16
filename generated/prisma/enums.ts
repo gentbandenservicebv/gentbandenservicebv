@@ -69,6 +69,7 @@ export const AppointmentType = {
   FITTING: 'FITTING',
   REPAIR: 'REPAIR',
   INSPECTION: 'INSPECTION',
+  TPMS: 'TPMS',
   OTHER: 'OTHER'
 } as const
 

@@ -27,6 +27,7 @@ const TYPE_LABELS: Record<string, string> = {
   FITTING: "Banden monteren",
   REPAIR: "Reparatie",
   INSPECTION: "Inspectie",
+  TPMS: "TPMS-sensor (MaxiTPMS)",
   OTHER: "Andere",
 };
 

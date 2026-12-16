@@ -340,8 +340,8 @@ async function doFulfillStripeSession(session: Stripe.Checkout.Session) {
       const validDateTime = isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
 
       const rawType = (apptData.type || meta.apptType || "FITTING").toUpperCase();
-      const validApptType: "FITTING" | "REPAIR" | "INSPECTION" | "OTHER" =
-        ["FITTING", "REPAIR", "INSPECTION", "OTHER"].includes(rawType) ? (rawType as any) : "FITTING";
+      const validApptType: "FITTING" | "REPAIR" | "INSPECTION" | "TPMS" | "OTHER" =
+        ["FITTING", "REPAIR", "INSPECTION", "TPMS", "OTHER"].includes(rawType) ? (rawType as any) : "FITTING";
 
       const vehicleInfo = apptData.vehicleInfo || meta.apptVehicleInfo || null;
       const customNotes = apptData.notes || meta.apptNotes || "";

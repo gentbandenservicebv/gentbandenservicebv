@@ -749,6 +749,44 @@ export default function AdminSettingsView() {
                 </div>
                 <span className="admin-settings-hint">Wordt gebruikt als de bandenmaat onbekend of niet herkenbaar is.</span>
               </div>
+
+              {/* TPMS Sensor Replacement Price */}
+              <div className="admin-settings-field">
+                <label className="admin-settings-label">
+                  TPMS-sensor vervangen &amp; programmeren (per sensor)
+                </label>
+                <div className="admin-settings-input-wrap">
+                  <span className="admin-settings-prefix">€</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={settings.tpms_sensor_price}
+                    onChange={(e) => handleChange("tpms_sensor_price", e.target.value)}
+                    className="admin-settings-input"
+                  />
+                </div>
+                <span className="admin-settings-hint">Inclusief nieuwe TPMS-sensor, montage en programmeren met Autel MaxiTPMS.</span>
+              </div>
+
+              {/* TPMS Programming Only Price */}
+              <div className="admin-settings-field">
+                <label className="admin-settings-label">
+                  TPMS-sensor alleen programmeren / inleren (per sensor)
+                </label>
+                <div className="admin-settings-input-wrap">
+                  <span className="admin-settings-prefix">€</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={settings.tpms_programming_price}
+                    onChange={(e) => handleChange("tpms_programming_price", e.target.value)}
+                    className="admin-settings-input"
+                  />
+                </div>
+                <span className="admin-settings-hint">Klonen, activeren of opnieuw inleren van bestaande of eigen sensoren.</span>
+              </div>
             </div>
 
             {/* Korting / Actie (Montage, Banden of Beide) */}

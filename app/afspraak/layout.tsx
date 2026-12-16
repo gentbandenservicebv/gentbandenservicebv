@@ -5,9 +5,17 @@ const SITE_URL = "https://www.gentbandenservice.be";
 const OG_IMAGE = `${SITE_URL}/og-image.jpg`;
 
 export const metadata: Metadata = {
-  title: "Online Afspraak Inplannen — Bandenmontage & Service Gent",
+  title: "Online Afspraak Inplannen — Bandenmontage, TPMS & Service Gent",
   description:
-    "Plan direct online uw werkplaatsafspraak in Gent voor bandenmontage, balanceren, seizoenswielwissel, TPMS kalibratie of bandenherstelling. Kies zelf uw gewenste datum en tijdslot.",
+    "Plan direct online uw werkplaatsafspraak in Gent voor bandenmontage, balanceren, seizoenswielwissel, TPMS-sensor vervangen & programmeren (MaxiTPMS) of bandenherstelling. Kies zelf uw datum en tijdslot.",
+  keywords: [
+    "afspraak banden Gent",
+    "bandenmontage afspraak Gent",
+    "TPMS sensor vervangen Gent",
+    "TPMS sensor programmeren Gent",
+    "MaxiTPMS Gent",
+    "bandenreparatie Gent",
+  ],
   alternates: {
     canonical: `${SITE_URL}/afspraak`,
   },

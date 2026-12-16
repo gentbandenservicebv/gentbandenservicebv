@@ -41,6 +41,10 @@ export interface SiteSettings {
   montage_discount_target: string; // "MONTAGE" | "TYRES" | "BOTH"
   montage_discount_condition: string; // "ALL" | "NEW" | "USED"
   montage_discount_sync_banner: string; // "true" | "false"
+
+  // TPMS Tarieven (MaxiTPMS)
+  tpms_sensor_price: string;
+  tpms_programming_price: string;
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -86,4 +90,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   montage_discount_target: "MONTAGE",
   montage_discount_condition: "ALL",
   montage_discount_sync_banner: "true",
+
+  tpms_sensor_price: "49.99",
+  tpms_programming_price: "25.00",
 };

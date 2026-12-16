@@ -38,13 +38,14 @@ const services = [
   {
     id: "tpms",
     icon: <TPMSIcon />,
-    title: "TPMS Sensoren & Diagnose",
+    title: "TPMS Sensoren & MaxiTPMS",
     description:
-      "OBD-diagnose van batterijen en sensor-ID's. Vervanging met OEM-compatibele sensoren en inleren op uw boordcomputer voor de keuring.",
-    features: ["Alle automerken", "OBD programmering & inleren", "Keuringsgarantie"],
+      "Vervanging, klonen en programmeren van TPMS-sensoren met onze Autel MaxiTPMS-tool. Direct ingeleerd voor een vlekkeloze autokeuring.",
+    features: ["Alle automerken", "Autel MaxiTPMS programmering", "Keuringsgarantie"],
     color: "#7C3AED",
-    time: "v.a. €40",
-    serviceCode: "OTHER",
+    time: "v.a. €25",
+    serviceCode: "TPMS",
+    href: "/tpms-sensoren",
   },
   {
     id: "inspectie",
@@ -96,7 +97,7 @@ export default function ServicesSection() {
                 ))}
               </ul>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto", paddingTop: 16 }}>
-                <Link href={`/diensten#${s.id}`} className="service-card__link">
+                <Link href={s.href || `/diensten#${s.id}`} className="service-card__link">
                   Meer details <ArrowIcon />
                 </Link>
                 <Link href={`/afspraak?service=${s.serviceCode}`} style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--primary)", textDecoration: "underline" }}>

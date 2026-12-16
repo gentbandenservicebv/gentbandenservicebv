@@ -9,7 +9,7 @@ const services = [
   { label: "Montage & Balans", href: "/diensten#montage" },
   { label: "Bandenherstelling", href: "/diensten#herstelling" },
   { label: "Mobiele Bandenservice", href: "/mobiele-service" },
-  { label: "TPMS Veranderen", href: "/diensten#tpms" },
+  { label: "TPMS Sensoren (MaxiTPMS)", href: "/tpms-sensoren" },
   { label: "Bandeninspectie", href: "/diensten#inspectie" },
 ];
 

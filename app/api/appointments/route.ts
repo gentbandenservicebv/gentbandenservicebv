@@ -81,12 +81,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const allowedTypes = ["FITTING", "REPAIR", "INSPECTION", "OTHER"] as const;
+  const allowedTypes = ["FITTING", "REPAIR", "INSPECTION", "TPMS", "OTHER"] as const;
   const cleanType = (
     typeof body.type === "string" && allowedTypes.includes(body.type as (typeof allowedTypes)[number])
       ? body.type
       : "FITTING"
-  ) as "FITTING" | "REPAIR" | "INSPECTION" | "OTHER";
+  ) as "FITTING" | "REPAIR" | "INSPECTION" | "TPMS" | "OTHER";
 
   const cleanNotes = sanitizeOptionalString(body.notes, 1000);
   const cleanVehicleInfo = sanitizeOptionalString(body.vehicleInfo, 100);
